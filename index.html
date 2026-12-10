@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Minhas Contas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;border-radius:0}
+body{margin:0;background:#fff;color:#000;font-family:'DM Sans',sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:640px;margin:0 auto;padding:32px 18px 80px}
+h1{font-family:'DM Serif Display',serif;font-weight:400;font-size:clamp(40px,11vw,64px);line-height:1;margin:0 0 24px}
+h1 em{font-style:italic}
+h2{font-size:13px;font-weight:600;letter-spacing:.22em;margin:36px 0 12px;text-transform:uppercase}
+.box{border:2px solid #000;padding:16px 18px;margin-bottom:12px;background:#fff}
+.box.inv{background:#000;color:#fff}
+.box b{font-weight:600}
+.row{display:block;margin-bottom:6px}
+.k{display:block;font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+.big{font-family:'DM Serif Display',serif;font-size:34px;line-height:1.1}
+button,select,input,textarea{font:inherit;color:#000}
+.btn{display:block;width:100%;border:2px solid #000;background:#000;color:#fff;padding:12px 16px;font-weight:600;font-size:15px;min-height:48px;cursor:pointer;text-align:center}
+.btn.o{background:#fff;color:#000}
+.btn+.btn{margin-top:8px}
+.lnk{background:none;border:0;text-decoration:underline;text-underline-offset:3px;padding:8px 0;font-size:14px;cursor:pointer;display:block;min-height:40px}
+label{display:block;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin-bottom:14px}
+input,select,textarea{display:block;width:100%;margin-top:6px;border:2px solid #000;background:#fff;padding:12px;font-size:17px;min-height:48px;letter-spacing:0;text-transform:none;font-weight:400}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #000;outline-offset:2px}
+.tabs{display:flex;margin-bottom:12px}
+.tab{flex:1;border:2px solid #000;background:#fff;padding:10px 4px;font-weight:600;font-size:14px;min-height:44px;cursor:pointer;margin-left:-2px}
+.tab:first-child{margin-left:0}
+.tab[aria-pressed=true]{background:#000;color:#fff}
+.bill{border:2px solid #000;margin-bottom:12px;padding:16px 18px}
+.bill.soon{border-width:4px}
+.bill.paga{opacity:.55}
+.bill .day{font-family:'DM Serif Display',serif;font-size:40px;line-height:1;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:10px}
+.bill .day small{font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;letter-spacing:.18em;margin-right:8px}
+.bill .n{font-family:'DM Serif Display',serif;font-size:26px;line-height:1.15;overflow-wrap:anywhere;margin-bottom:6px}
+.paga .n{text-decoration:line-through}
+.bill div.l{font-size:16px;line-height:1.6}
+.tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.1em;border:1.5px solid #000;padding:2px 8px;margin-bottom:6px}
+.tag.f{background:#000;color:#fff}
+.acts{margin-top:12px}
+.empty{border:2px dashed #000;padding:28px;text-align:center}
+.note{font-size:14px;line-height:1.5}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Contas &amp; <em>vencimentos</em></h1>
+
+  <div id="alerts"></div>
+
+  <h2>Resumo do mês</h2>
+  <div class="box"><span class="k">Contas cadastradas</span><span class="big" id="sCount">0</span></div>
+  <div class="box"><span class="k">Total do mês</span><span class="big" id="sTotal">R$ 0,00</span></div>
+  <div class="box"><span class="k">Já pago</span><span class="big" id="sPaid">R$ 0,00</span></div>
+  <div class="box inv"><span class="k">Falta pagar</span><span class="big" id="sLeft">R$ 0,00</span></div>
+
+  <h2>Notificações</h2>
+  <div class="box">
+    <span class="k">Status</span><span id="nStatus" class="row">Verificando…</span>
+    <button class="btn" id="nEnable" type="button">Ativar notificações</button>
+    <button class="btn o" id="nTest" type="button">Enviar notificação de teste</button>
+  </div>
+  <div class="box">
+    <label>Avisar quantos dias antes
+      <select id="sDays"><option value="0">No dia do vencimento</option><option value="1">1 dia antes</option><option value="2">2 dias antes</option><option value="3">3 dias antes</option><option value="5">5 dias antes</option><option value="7">7 dias antes</option></select>
+    </label>
+    <label>Horário do aviso<input type="time" id="sTime" value="09:00"></label>
+    <p class="note" style="margin:0">Você também recebe aviso no dia do vencimento e quando a conta estiver atrasada.</p>
+  </div>
+
+  <h2>Minhas contas</h2>
+  <div class="tabs" role="group" aria-label="Filtro">
+    <button class="tab" type="button" data-f="todas" aria-pressed="true">Todas</button>
+    <button class="tab" type="button" data-f="pend" aria-pressed="false">Pendentes</button>
+    <button class="tab" type="button" data-f="pagas" aria-pressed="false">Pagas</button>
+  </div>
+  <div id="list"></div>
+
+  <h2 id="fTitle">Adicionar conta</h2>
+  <form id="f" class="box" autocomplete="off">
+    <label>Nome da conta<input id="nome" required maxlength="60" placeholder="Ex.: Energia, Aluguel, Internet"></label>
+    <label>Dia do vencimento<input id="dia" type="number" min="1" max="31" required inputmode="numeric" placeholder="10"></label>
+    <label>Valor (opcional)<input id="valor" inputmode="decimal" placeholder="R$ 0,00"></label>
+    <label>Categoria
+      <select id="cat"><option value="">Sem categoria</option><option>Moradia</option><option>Energia</option><option>Água</option><option>Internet / Telefone</option><option>Cartão</option><option>Financiamento</option><option>Saúde</option><option>Educação</option><option>Assinatura</option><option>Outros</option></select>
+    </label>
+    <label>Observação (opcional)<input id="obs" maxlength="120" placeholder="Ex.: débito automático"></label>
+    <button class="btn" type="submit" id="fSave">Adicionar conta</button>
+    <button class="btn o hide" type="button" id="fCancel">Cancelar edição</button>
+  </form>
+
+  <h2>Aplicativo e backup</h2>
+  <div class="box">
+    <button class="btn hide" id="install" type="button">Instalar no celular</button>
+    <button class="btn o" id="exp" type="button">Salvar backup das contas</button>
+    <label style="margin-top:14px">Restaurar backup<input type="file" id="imp" accept="application/json,.json"></label>
+    <p class="note" style="margin:0">As contas ficam salvas neste aparelho. Faça um backup de vez em quando.</p>
+  </div>
+</div>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
