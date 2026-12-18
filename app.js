@@ -272,10 +272,10 @@ function mAdd(k,n){var p=k.split('-');return mkey(new Date(+p[0],+p[1]-1+n,1));}
 function mLabel(k){var p=k.split('-');return MESL[+p[1]-1]+' de '+p[0];}
 function mShort(k){return MES[+k.split('-')[1]-1];}
 function sumMonth(k){
-  var r={inn:0,out:0,bill:0,cats:{},ins:{},bills:[]};
+  var r={inn:0,out:0,bill:0,oin:0,oout:0,cats:{},ins:{},bills:[]};
   ((histData&&histData.accounts)||[]).forEach(function(a){var m=a.months&&a.months[k];if(!m)return;
     if(a.type==='CREDIT'){if(m.bill){r.bill+=m.bill;r.bills.push({n:a.institution||'Cartão',v:m.bill});}}
-    else{r.inn+=m.inn!=null?m.inn:(m['in']||0);r.out+=m.out||0;var c;for(c in (m.cats||{}))r.cats[c]=(r.cats[c]||0)+m.cats[c];for(c in (m.ins||{}))r.ins[c]=(r.ins[c]||0)+m.ins[c];}});
+    else{r.inn+=m.inn!=null?m.inn:(m['in']||0);r.out+=m.out||0;r.oin+=m.ownIn||0;r.oout+=m.ownOut||0;var c;for(c in (m.cats||{}))r.cats[c]=(r.cats[c]||0)+m.cats[c];for(c in (m.ins||{}))r.ins[c]=(r.ins[c]||0)+m.ins[c];}});
   return r;
 }
 function planned(k){var p=k.split('-'),pk=p[0]+'-'+(+p[1]),t=0,pd=0,n=0;state.bills.forEach(function(b){if(b.value==null)return;t+=b.value;n++;if(b.paid&&b.paid[pk])pd+=b.value;});return {t:t,pd:pd,n:n};}
@@ -298,6 +298,7 @@ function renderMeses(){
     var vals=ms.map(function(k){var x=sumMonth(k);var o=x.out+x.bill;mx=Math.max(mx,x.inn,o);return {k:k,i:x.inn,o:o};});
     h+='<h2>Últimos 6 meses</h2><div class="chart">'+vals.map(function(v){return '<div class="col'+(v.k===mSel?' on':'')+'"><div class="bars"><i style="height:'+Math.round(v.i/mx*100)+'%;background:#16A34A"></i><i style="height:'+Math.round(v.o/mx*100)+'%;background:#DC2626"></i></div>'+mShort(v.k)+'</div>';}).join('')+'</div>'+
       '<div class="leg"><span><i style="background:#16A34A"></i>Entradas</span><span><i style="background:#DC2626"></i>Saídas + faturas</span></div>';
+    if(s.oin||s.oout)h+='<div class="kv" style="margin-top:10px"><span>Entre suas contas (fora do resultado)</span><span>+'+L.brl(s.oin)+' / −'+L.brl(s.oout)+'</span></div>';
     if(s.bills.length)h+='<h2>Faturas que vencem no mês</h2>'+s.bills.map(function(b){return '<div class="kv"><span>'+esc(b.n)+'</span><span>'+L.brl(b.v)+'</span></div>';}).join('');
     var ci=catRows(s.ins,'#16A34A');if(ci)h+='<h2>De onde entrou</h2>'+ci;
     var co=catRows(s.cats);if(co)h+='<h2>Para onde saiu (conta)</h2>'+co;
