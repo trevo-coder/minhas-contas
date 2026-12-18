@@ -10,7 +10,7 @@ var IC={warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
   bad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>',
   ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>'};
 try{var s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.bills)state=s;}catch(e){}
-state.settings=state.settings||{days:1,time:'09:00'};
+state.settings=state.settings||{days:1,time:'09:00'};if(state.settings.time2==null)state.settings.time2='';
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function parseVal(s){s=String(s||'').replace(/[^\d,.-]/g,'');if(!s)return null;if(s.indexOf(',')>-1)s=s.replace(/\./g,'').replace(',','.');var n=parseFloat(s);return isNaN(n)?null:n;}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}L.idbSet('state',state).catch(function(){});if(!adopting){try{localStorage.setItem(DK,'1');}catch(e){}clearTimeout(syncT);syncT=setTimeout(syncAll,800);}}
@@ -99,6 +99,8 @@ $('bell').addEventListener('click',function(){location.hash='#avisos';});
 $('sDays').value=String(state.settings.days);$('sTime').value=state.settings.time;
 $('sDays').addEventListener('change',function(){state.settings.days=parseInt(this.value,10);save();render();status();});
 $('sTime').addEventListener('change',function(){state.settings.time=this.value||'09:00';save();render();status();});
+$('sTime2').value=state.settings.time2||'';
+$('sTime2').addEventListener('change',function(){state.settings.time2=this.value||'';save();render();status();});
 /* push */
 function b64(s){var p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')),o=new Uint8Array(r.length);for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o;}
 function payload(){return {action:'sync',subscription:sub.toJSON(),tz:tzone()};}
@@ -108,7 +110,7 @@ function status(){
   [en,te,of].forEach(function(x){x.classList.add('hide');});
   if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){el.textContent='Este navegador não suporta notificações. No iPhone, instale o app na Tela de Início primeiro.';return;}
   if(Notification.permission==='denied'){el.textContent='Bloqueadas. Libere nas configurações do navegador ou do app.';return;}
-  if(sub){el.textContent='Ativas. Você recebe os avisos mesmo com o app fechado, às '+state.settings.time+'.';te.classList.remove('hide');of.classList.remove('hide');}
+  if(sub){el.textContent='Ativas. Você recebe os avisos mesmo com o app fechado, às '+state.settings.time+(state.settings.time2&&state.settings.time2>state.settings.time?' e às '+state.settings.time2:'')+'.';te.classList.remove('hide');of.classList.remove('hide');}
   else{el.textContent='Desativadas. Ative para ser avisado antes de cada vencimento.';en.classList.remove('hide');}
 }
 $('nEnable').addEventListener('click',function(){
@@ -137,8 +139,8 @@ function tok(){
 function authed(o){return tok().then(function(t){return post(Object.assign({token:t},o));}).then(function(r){if(r&&r.error==='Não autenticado.'){dropSess();}return r;});}
 function aSet(t){$('aStatus').textContent=t;}
 function adopt(st,rev){
-  adopting=true;state.bills=st.bills||[];state.settings=st.settings||{days:1,time:'09:00'};state.rev=rev;
-  $('sDays').value=String(state.settings.days);$('sTime').value=state.settings.time;save();adopting=false;
+  adopting=true;state.bills=st.bills||[];state.settings=st.settings||{days:1,time:'09:00'};if(state.settings.time2==null)state.settings.time2='';state.rev=rev;
+  $('sDays').value=String(state.settings.days);$('sTime').value=state.settings.time;$('sTime2').value=state.settings.time2||'';save();adopting=false;
   try{localStorage.removeItem(DK);}catch(e){}render();status();
 }
 function stOnly(){return {bills:state.bills,settings:state.settings};}
@@ -174,7 +176,7 @@ $('logout').addEventListener('click',function(){
   if(sub)sub.unsubscribe().catch(function(){});sub=null;
   try{localStorage.removeItem(SK);localStorage.removeItem(KEY);localStorage.removeItem(DK);localStorage.removeItem('contas-bank');}catch(e){}
   L.idbSet('state',null).catch(function(){});L.idbSet('notified',{}).catch(function(){});
-  sess=null;state=L.defaults();$('sDays').value='1';$('sTime').value='09:00';render();status();$('aEmail').value='';setMode('login');showAuth();
+  sess=null;state=L.defaults();$('sDays').value='1';$('sTime').value='09:00';$('sTime2').value='';render();status();$('aEmail').value='';setMode('login');showAuth();
 });
 $('pwToggle').addEventListener('click',function(){$('pwForm').classList.toggle('hide');});
 $('pwForm').addEventListener('submit',function(e){
@@ -268,7 +270,7 @@ $('install').addEventListener('click',function(){if(!deferred)return;deferred.pr
 $('exp').addEventListener('click',function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,1)],{type:'application/json'}));a.download='contas-backup.json';document.body.appendChild(a);a.click();a.remove();});
 $('imp').addEventListener('change',function(){
   var f=this.files[0];if(!f)return;var r=new FileReader();
-  r.onload=function(){try{var d=JSON.parse(r.result);if(!d||!Array.isArray(d.bills))throw 0;state={bills:d.bills,settings:d.settings||state.settings};$('sDays').value=String(state.settings.days);$('sTime').value=state.settings.time;save();render();alert('Backup restaurado.');}catch(e){alert('Arquivo de backup inválido.');}};
+  r.onload=function(){try{var d=JSON.parse(r.result);if(!d||!Array.isArray(d.bills))throw 0;state={bills:d.bills,settings:d.settings||state.settings};$('sDays').value=String(state.settings.days);$('sTime').value=state.settings.time;$('sTime2').value=state.settings.time2||'';save();render();alert('Backup restaurado.');}catch(e){alert('Arquivo de backup inválido.');}};
   r.readAsText(f);this.value='';
 });
 /* rotas */

@@ -172,6 +172,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #93B4FF;outline-offset:2p
       <label>Avisar com antecedência de
         <select id="sDays"><option value="0">No dia do vencimento</option><option value="1">1 dia antes</option><option value="2">2 dias antes</option><option value="3">3 dias antes</option><option value="5">5 dias antes</option><option value="7">7 dias antes</option></select></label>
       <label>Horário do aviso<input type="time" id="sTime" value="09:00"></label>
+      <label>Segundo aviso no dia (lembrete)<select id="sTime2"><option value="">Desligado</option><option value="12:00">12:00</option><option value="13:00">13:00</option><option value="14:00">14:00</option><option value="15:00">15:00</option><option value="16:00">16:00</option><option value="17:00">17:00</option><option value="18:00">18:00</option><option value="19:00">19:00</option><option value="20:00">20:00</option><option value="21:00">21:00</option></select></label>
       <p>Você também recebe aviso no dia do vencimento e, todo dia, enquanto a conta estiver atrasada.</p></div>
     <h2>Avisos de hoje</h2><div id="hoje"></div>
   </section>
@@ -230,7 +231,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #93B4FF;outline-offset:2p
   <h3 id="cNome"></h3><span class="big" id="cVal"></span><div id="cBody"></div>
   <div class="acts"><button class="btn" id="cAdd" type="button">Adicionar fatura às minhas contas</button><button class="btn o" id="cClose" type="button">Fechar</button></div></div></div>
 
-<script src="logic.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="logic.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

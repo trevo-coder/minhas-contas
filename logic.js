@@ -16,9 +16,10 @@ function info(b,now){
 }
 function brl(n){return n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
 function defaults(){return {bills:[],settings:{days:1,time:'09:00'}};}
-function pending(state,now){
+function slot(now,t){var h=String(t).split(':');return new Date(now.getFullYear(),now.getMonth(),now.getDate(),+h[0],+h[1]);}
+function pending(state,now,second){
   now=now||new Date();
-  var s=state.settings||{days:1,time:'09:00'},hm=s.time.split(':'),at=new Date(now.getFullYear(),now.getMonth(),now.getDate(),+hm[0],+hm[1]);
+  var s=state.settings||{days:1,time:'09:00'},at=slot(now,s.time);
   if(now<at) return [];
   var out=[];
   (state.bills||[]).forEach(function(b){
@@ -28,6 +29,7 @@ function pending(state,now){
     else if(i.diff===0) out.push({id:b.id,type:'hoje',title:'Vence hoje',body:b.name+v+' vence hoje.'});
     else if(i.diff===s.days) out.push({id:b.id,type:'antes',title:s.days===1?'Vence amanhã':'Vence em '+s.days+' dias',body:b.name+v+' vence '+(s.days===1?'amanhã':'em '+s.days+' dias')+' (dia '+b.day+').'});
   });
+  if(second&&s.time2&&slot(now,s.time2)>at&&now>=slot(now,s.time2)){out.slice().forEach(function(p){out.push({id:p.id,type:p.type+'2',title:'Lembrete: '+p.title,body:p.body});});}
   return out;
 }
 function checkAndNotify(show){
@@ -35,7 +37,7 @@ function checkAndNotify(show){
     var state=r[0],seen=r[1]||{};if(!state)return 0;
     var today=iso(new Date()),n={};
     Object.keys(seen).forEach(function(k){if(k.indexOf('|'+today+'|')>-1)n[k]=1;});
-    var list=pending(state).filter(function(p){return !n[p.id+'|'+today+'|'+p.type];});
+    var list=pending(state,null,true).filter(function(p){return !n[p.id+'|'+today+'|'+p.type];});
     return Promise.all(list.map(function(p){n[p.id+'|'+today+'|'+p.type]=1;return show(p.title,p.body,p.id+'-'+p.type);})).then(function(){return idbSet('notified',n);}).then(function(){return list.length;});
   });
 }
