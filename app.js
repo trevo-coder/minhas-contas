@@ -334,7 +334,7 @@ function route(){
   var v=(location.hash||'#inicio').slice(1);if(!TITLES[v])v='inicio';
   document.querySelectorAll('.view').forEach(function(s){s.classList.toggle('on',s.id==='v-'+v);});
   document.querySelectorAll('.dock a').forEach(function(a){if(a.getAttribute('data-v')===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
-  $('ttl').textContent=TITLES[v];document.querySelector('main').scrollTop=0;if(v==='meses'){renderMeses();histLoad();}
+  $('ttl').textContent=TITLES[v];window.scrollTo(0,0);if(v==='meses'){renderMeses();histLoad();}
 }
 window.addEventListener('hashchange',route);
 var d=new Date();$('mes').textContent=MESL[d.getMonth()]+' de '+d.getFullYear();$('hMes').textContent='Falta pagar em '+MESL[d.getMonth()];
