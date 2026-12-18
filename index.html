@@ -16,16 +16,16 @@
 <style>
 :root{--blue:#0B2A9E;--blue2:#1E40AF;--blue3:#3B82F6;--bg:#F1F3F8;--card:#fff;--ink:#0F172A;--mut:#64748B;--line:#E2E8F0;--ok:#047857;--okbg:#D1FAE5;--warn:#92400E;--warnbg:#FEF3C7;--bad:#B91C1C;--badbg:#FEE2E2;--r:24px;--sp:16px}
 *{box-sizing:border-box}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font-family:'DM Sans',system-ui,sans-serif;-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;background:var(--bg);color:var(--ink);font-family:'DM Sans',system-ui,sans-serif;-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
 button{font:inherit;color:inherit}
-.top{position:sticky;top:0;z-index:5;background:var(--blue);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 20px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom-left-radius:28px;border-bottom-right-radius:28px;box-shadow:0 8px 24px -12px rgba(11,42,158,.6)}
+.top{flex:none;position:relative;z-index:5;background:var(--blue);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 20px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom-left-radius:28px;border-bottom-right-radius:28px;box-shadow:0 8px 24px -12px rgba(11,42,158,.6)}
 .top h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}
 .top small{display:block;font-size:13px;opacity:.8;margin-top:2px}.top small::first-letter{text-transform:uppercase}
 .bell{position:relative;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer}
 .bell svg{width:22px;height:22px}
 .bell i{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;border-radius:10px;background:#FACC15;color:#0F172A;font:700 11px/20px 'DM Sans';text-align:center;padding:0 5px;font-style:normal}
-main{max-width:560px;margin:0 auto;padding:20px 16px calc(130px + env(safe-area-inset-bottom))}
+main{flex:1;min-height:0;width:100%;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:20px max(16px,calc((100% - 528px)/2)) calc(130px + env(safe-area-inset-bottom))}
 .view{display:none}.view.on{display:block;animation:in .25s ease-out}
 @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 h2{font-size:17px;font-weight:700;margin:26px 4px 12px}
@@ -131,6 +131,19 @@ button:focus-visible,a:focus-visible{outline:3px solid #93B4FF;outline-offset:2p
 .cbar{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:14px}.cbar .tx{flex:0 0 112px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cbar .tr{flex:1;height:8px;border-radius:4px;background:#E8EDFB;overflow:hidden}.cbar .tr i{display:block;height:100%;border-radius:4px}.cbar .vv{flex:0 0 auto;font-weight:600;font-size:13px}
 .sheet h4{margin:20px 0 6px;font-size:15px}
 .tx2{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.tx2 small{display:block;color:var(--mut);font-size:12px}.tx2 b{white-space:nowrap}
+/* mês a mês */
+.mnav{display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px;margin-bottom:12px}
+.mnav b{font-size:16px;display:inline-block}.mnav b::first-letter{text-transform:uppercase}
+.mnav button{width:44px;height:44px;border:0;border-radius:14px;background:#E8EDFB;color:var(--blue);font-size:20px;font-weight:700;cursor:pointer}.mnav button:disabled{opacity:.35}
+.msum{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.msum .stat.w{grid-column:1/-1;background:linear-gradient(135deg,var(--blue),var(--blue3));color:#fff;border:0}.msum .stat.w small{color:rgba(255,255,255,.85)}.msum .stat.w b{font-size:30px}
+.msum b.pos{color:var(--ok)}.msum b.neg{color:var(--bad)}
+.chart{display:flex;gap:8px;align-items:flex-end;height:130px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 12px 10px}
+.chart .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;font-size:11px;color:var(--mut);font-weight:600}
+.chart .bars{display:flex;gap:3px;align-items:flex-end;height:84px;width:100%;justify-content:center}
+.chart .bars i{display:block;width:40%;max-width:16px;border-radius:5px 5px 2px 2px;min-height:2px}
+.chart .col.on{color:var(--blue)}.chart .col.on .bars{background:#E8EDFB;border-radius:8px}
+.leg{display:flex;gap:14px;justify-content:center;font-size:12px;color:var(--mut);margin:8px 0 2px}.leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -161,6 +174,11 @@ button:focus-visible,a:focus-visible{outline:3px solid #93B4FF;outline-offset:2p
       <button type="button" data-f="pagas" aria-pressed="false">Pagas</button>
     </div>
     <div id="list"></div>
+  </section>
+
+  <section class="view" id="v-meses">
+    <div class="mnav"><button type="button" id="mPrev" aria-label="Mês anterior">‹</button><b id="mLbl"></b><button type="button" id="mNext" aria-label="Próximo mês">›</button></div>
+    <div id="mesBody"></div>
   </section>
 
   <section class="view" id="v-avisos">
@@ -208,7 +226,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #93B4FF;outline-offset:2p
   <a href="#inicio" data-v="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg>Início</a>
   <a href="#contas" data-v="contas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Contas</a>
   <button class="add" id="add" type="button" aria-label="Nova conta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-  <a href="#avisos" data-v="avisos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Avisos</a>
+  <a href="#meses" data-v="meses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 15h2M12 15h4"/></svg>Meses</a>
   <a href="#ajustes" data-v="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Ajustes</a>
 </nav>
 
@@ -231,7 +249,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #93B4FF;outline-offset:2p
   <h3 id="cNome"></h3><span class="big" id="cVal"></span><div id="cBody"></div>
   <div class="acts"><button class="btn" id="cAdd" type="button">Adicionar fatura às minhas contas</button><button class="btn o" id="cClose" type="button">Fechar</button></div></div></div>
 
-<script src="logic.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="logic.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

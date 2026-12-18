@@ -5,7 +5,7 @@ var KEY='contas-v2',L=Logic,state=L.defaults(),filter='todas',editId=null,detId=
 var $=function(i){return document.getElementById(i);};
 var MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 var MESL=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-var TITLES={inicio:'Início',contas:'Contas',avisos:'Avisos',ajustes:'Ajustes'};
+var TITLES={inicio:'Início',contas:'Contas',meses:'Mês a mês',avisos:'Avisos',ajustes:'Ajustes'};
 var IC={warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   bad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>',
   ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>'};
@@ -174,7 +174,7 @@ $('logout').addEventListener('click',function(){
   if(!confirm('Sair da conta? As contas deste aparelho serão apagadas (elas continuam salvas na nuvem).'))return;
   var ep=sub&&sub.endpoint;if(ep)post({action:'unsubscribe',endpoint:ep}).catch(function(){});
   if(sub)sub.unsubscribe().catch(function(){});sub=null;
-  try{localStorage.removeItem(SK);localStorage.removeItem(KEY);localStorage.removeItem(DK);localStorage.removeItem('contas-bank');}catch(e){}
+  try{localStorage.removeItem(SK);localStorage.removeItem(KEY);localStorage.removeItem(DK);localStorage.removeItem('contas-bank');localStorage.removeItem('contas-hist');}catch(e){}
   L.idbSet('state',null).catch(function(){});L.idbSet('notified',{}).catch(function(){});
   sess=null;state=L.defaults();$('sDays').value='1';$('sTime').value='09:00';$('sTime2').value='';render();status();$('aEmail').value='';setMode('login');showAuth();
 });
@@ -264,6 +264,62 @@ $('cAdd').addEventListener('click',function(){
   if(ex)Object.assign(ex,d);else{d.id=String(Date.now())+Math.random().toString(36).slice(2,6);d.paid={};state.bills.push(d);}
   save();render();this.textContent='Fatura adicionada em Contas';this.disabled=true;
 });
+/* Mês a mês */
+var HK='contas-hist',histData=null,histLoading=false,mSel=null;
+try{histData=JSON.parse(localStorage.getItem(HK)||'null');}catch(e){}
+function mkey(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);}
+function mAdd(k,n){var p=k.split('-');return mkey(new Date(+p[0],+p[1]-1+n,1));}
+function mLabel(k){var p=k.split('-');return MESL[+p[1]-1]+' de '+p[0];}
+function mShort(k){return MES[+k.split('-')[1]-1];}
+function sumMonth(k){
+  var r={inn:0,out:0,bill:0,cats:{},ins:{},bills:[]};
+  ((histData&&histData.accounts)||[]).forEach(function(a){var m=a.months&&a.months[k];if(!m)return;
+    if(a.type==='CREDIT'){if(m.bill){r.bill+=m.bill;r.bills.push({n:a.institution||'Cartão',v:m.bill});}}
+    else{r.inn+=m.inn!=null?m.inn:(m['in']||0);r.out+=m.out||0;var c;for(c in (m.cats||{}))r.cats[c]=(r.cats[c]||0)+m.cats[c];for(c in (m.ins||{}))r.ins[c]=(r.ins[c]||0)+m.ins[c];}});
+  return r;
+}
+function planned(k){var p=k.split('-'),pk=p[0]+'-'+(+p[1]),t=0,pd=0,n=0;state.bills.forEach(function(b){if(b.value==null)return;t+=b.value;n++;if(b.paid&&b.paid[pk])pd+=b.value;});return {t:t,pd:pd,n:n};}
+function catRows(o,color){
+  var ks=Object.keys(o).sort(function(x,y){return o[y]-o[x];});if(!ks.length)return '';
+  return ks.slice(0,6).map(function(k,i){return '<div class="cbar"><span class="tx">'+esc(k)+'</span><span class="tr"><i style="width:'+Math.max(4,Math.round(o[k]/o[ks[0]]*100))+'%;background:'+(color||CATC[i%CATC.length])+'"></i></span><span class="vv">'+L.brl(o[k])+'</span></div>';}).join('');
+}
+function renderMeses(){
+  var cur=mkey(new Date());if(!mSel)mSel=cur;
+  $('mLbl').textContent=mLabel(mSel);$('mNext').disabled=mSel>=cur;
+  var h='',s=sumMonth(mSel),has=!!histData,pl=planned(mSel);
+  if(has){
+    var res=s.inn-s.out-s.bill;
+    h+='<div class="msum"><div class="stat w"><small>Resultado do mês (entradas − saídas − faturas)</small><b>'+L.brl(res)+'</b></div>'+
+      '<div class="stat"><small>Entradas</small><b class="pos">'+L.brl(s.inn)+'</b></div>'+
+      '<div class="stat"><small>Saídas na conta</small><b class="neg">'+L.brl(s.out)+'</b></div>'+
+      '<div class="stat"><small>Faturas de cartão</small><b>'+L.brl(s.bill)+'</b></div>'+
+      '<div class="stat"><small>Total que saiu</small><b>'+L.brl(s.out+s.bill)+'</b></div></div>';
+    var ms=[],i,mx=1;for(i=5;i>=0;i--)ms.push(mAdd(mSel,-i));
+    var vals=ms.map(function(k){var x=sumMonth(k);var o=x.out+x.bill;mx=Math.max(mx,x.inn,o);return {k:k,i:x.inn,o:o};});
+    h+='<h2>Últimos 6 meses</h2><div class="chart">'+vals.map(function(v){return '<div class="col'+(v.k===mSel?' on':'')+'"><div class="bars"><i style="height:'+Math.round(v.i/mx*100)+'%;background:#16A34A"></i><i style="height:'+Math.round(v.o/mx*100)+'%;background:#DC2626"></i></div>'+mShort(v.k)+'</div>';}).join('')+'</div>'+
+      '<div class="leg"><span><i style="background:#16A34A"></i>Entradas</span><span><i style="background:#DC2626"></i>Saídas + faturas</span></div>';
+    if(s.bills.length)h+='<h2>Faturas que vencem no mês</h2>'+s.bills.map(function(b){return '<div class="kv"><span>'+esc(b.n)+'</span><span>'+L.brl(b.v)+'</span></div>';}).join('');
+    var ci=catRows(s.ins,'#16A34A');if(ci)h+='<h2>De onde entrou</h2>'+ci;
+    var co=catRows(s.cats);if(co)h+='<h2>Para onde saiu (conta)</h2>'+co;
+    if(!s.inn&&!s.out&&!s.bill)h+='<div class="empty" style="margin-top:12px">Sem movimentações neste mês nos bancos conectados.</div>';
+  }else{
+    h+='<div class="empty">'+(histLoading?'Carregando seus bancos…':'Conecte um banco no Passport para ver entradas e saídas mês a mês.')+'</div>';
+  }
+  if(pl.n)h+='<h2>Minhas contas cadastradas</h2><div class="card"><div class="kv"><span>Previsto no mês</span><span>'+L.brl(pl.t)+'</span></div><div class="kv"><span>Já pago</span><span>'+L.brl(pl.pd)+'</span></div><div class="kv" style="border:0"><span>Falta pagar</span><span>'+L.brl(pl.t-pl.pd)+'</span></div></div>';
+  if(has&&histData.updatedAt)h+='<div class="upd" style="margin-top:8px">Atualizado '+ago(histData.updatedAt)+' · <a href="#meses" id="mRf" style="color:var(--blue)">atualizar</a></div>';
+  $('mesBody').innerHTML=h;
+}
+function histLoad(force){
+  if(!sess||!navigator.onLine||histLoading)return;
+  if(!force&&histData&&histData.updatedAt&&Date.now()-new Date(histData.updatedAt).getTime()<5*60000)return;
+  histLoading=true;renderMeses();
+  tok().then(function(t){return fetch(BANK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t,action:'history',force:!!force})}).then(function(r){return r.json();});}).then(function(r){
+    histLoading=false;if(r&&r.enabled){histData=r;try{localStorage.setItem(HK,JSON.stringify(r));}catch(e){}}renderMeses();
+  }).catch(function(){histLoading=false;renderMeses();});
+}
+$('mPrev').addEventListener('click',function(){mSel=mAdd(mSel||mkey(new Date()),-1);renderMeses();});
+$('mNext').addEventListener('click',function(){mSel=mAdd(mSel||mkey(new Date()),1);renderMeses();});
+$('mesBody').addEventListener('click',function(e){if(e.target.id==='mRf'){e.preventDefault();histLoad(true);}});
 /* instalar e backup */
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;$('install').classList.remove('hide');$('instNote').classList.add('hide');});
 $('install').addEventListener('click',function(){if(!deferred)return;deferred.prompt();deferred=null;$('install').classList.add('hide');});
@@ -278,7 +334,7 @@ function route(){
   var v=(location.hash||'#inicio').slice(1);if(!TITLES[v])v='inicio';
   document.querySelectorAll('.view').forEach(function(s){s.classList.toggle('on',s.id==='v-'+v);});
   document.querySelectorAll('.dock a').forEach(function(a){if(a.getAttribute('data-v')===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
-  $('ttl').textContent=TITLES[v];window.scrollTo(0,0);
+  $('ttl').textContent=TITLES[v];document.querySelector('main').scrollTop=0;if(v==='meses'){renderMeses();histLoad();}
 }
 window.addEventListener('hashchange',route);
 var d=new Date();$('mes').textContent=MESL[d.getMonth()]+' de '+d.getFullYear();$('hMes').textContent='Falta pagar em '+MESL[d.getMonth()];
