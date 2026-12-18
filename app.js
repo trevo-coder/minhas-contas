@@ -174,7 +174,7 @@ $('logout').addEventListener('click',function(){
   if(!confirm('Sair da conta? As contas deste aparelho serão apagadas (elas continuam salvas na nuvem).'))return;
   var ep=sub&&sub.endpoint;if(ep)post({action:'unsubscribe',endpoint:ep}).catch(function(){});
   if(sub)sub.unsubscribe().catch(function(){});sub=null;
-  try{localStorage.removeItem(SK);localStorage.removeItem(KEY);localStorage.removeItem(DK);localStorage.removeItem('contas-bank');localStorage.removeItem('contas-hist');}catch(e){}
+  try{localStorage.removeItem(SK);localStorage.removeItem(KEY);localStorage.removeItem(DK);localStorage.removeItem('contas-bank');localStorage.removeItem('contas-assets');localStorage.removeItem('contas-loanx');localStorage.removeItem('contas-hist');}catch(e){}
   L.idbSet('state',null).catch(function(){});L.idbSet('notified',{}).catch(function(){});
   sess=null;state=L.defaults();$('sDays').value='1';$('sTime').value='09:00';$('sTime2').value='';render();status();$('aEmail').value='';setMode('login');showAuth();
 });
@@ -197,7 +197,8 @@ function closeTxt(c){var n=daysTo(c.closeDate);if(n==null)return '';if(n<0)retur
 function last4(a){var n=String(a.number||'').replace(/\D/g,'');return n.length>=4?n.slice(-4):'';}
 function cap(s){s=String(s||'');return s.charAt(0).toUpperCase()+s.slice(1).toLowerCase();}
 function bankColor(a){var c=String(a.color||'').replace('#','');return /^[0-9a-f]{6}$/i.test(c)?'#'+c:'#1E40AF';}
-function logoH(a,cl){var i=bankInst(a).charAt(0);return '<span class="'+cl+'">'+(a.logo?'<img src="'+esc(a.logo)+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()">':'')+'<em>'+esc(i)+'</em></span>';}
+var LOGOS={'Nubank':'img/nubank.svg','Bradesco':'img/bradesco.svg','Mercado Pago':'img/mercadopago.svg'};
+function logoH(a,cl){var i=bankInst(a).charAt(0),s=LOGOS[bankInst(a)];return '<span class="'+cl+'">'+(s?'<img src="'+s+'" alt="" onerror="this.remove()">':'')+'<em>'+esc(i)+'</em></span>';}
 var SUBT={CHECKING_ACCOUNT:'Conta corrente',SAVINGS_ACCOUNT:'Poupança'};
 function bankInst(a){return a.institution||'Cartão';}
 function cardSub(a){var c=a.credit||{},t=[];if(a.name&&a.name.toLowerCase()!==bankInst(a).toLowerCase())t.push(a.name);if(c.brand)t.push(c.brand);return t.map(cap).join(' · ');}
@@ -213,17 +214,41 @@ function cardHtml(a,ix){
 function accHtml(a){
   return '<div class="acc">'+logoH(a,'lg').replace('class="lg"','class="lg" style="background:'+bankColor(a)+'"')+'<div class="im"><div class="nm">'+esc(bankInst(a))+' · '+esc(SUBT[a.subtype]||'Conta')+'</div><div class="sb">Saldo em conta</div></div><div class="vl">'+L.brl(a.balance||0)+'</div></div>';
 }
-function loanHtml(l){var bits=[];if(l.total&&l.paid!=null)bits.push(l.paid+' de '+l.total+' parcelas');else if(l.remaining!=null)bits.push(l.remaining+' parcelas restantes');if(l.next)bits.push('próx. '+dmy(l.next));
-  return '<div class="acc">'+logoH(l,'lg').replace('class="lg"','class="lg" style="background:'+bankColor(l)+'"')+'<div class="im"><div class="nm">'+esc(l.name||'Financiamento')+'</div><div class="sb">'+esc(bankInst(l)+(bits.length?' · '+bits.join(' · '):''))+'</div></div><div class="vl">'+(l.balance!=null?L.brl(l.balance):'')+'</div></div>';}
+var bankRaw=null,ASK='contas-assets',LXK='contas-loanx',assets=[],loanx={},loansData=[];
+try{assets=JSON.parse(localStorage.getItem(ASK)||'[]')||[];}catch(e){assets=[];}
+try{loanx=JSON.parse(localStorage.getItem(LXK)||'{}')||{};}catch(e){loanx={};}
+function saveAssets(){try{localStorage.setItem(ASK,JSON.stringify(assets));localStorage.setItem(LXK,JSON.stringify(loanx));}catch(e){}}
+function numBR(s){s=String(s==null?'':s).replace(/[^\d,.\-]/g,'');if(!s)return NaN;if(s.indexOf(',')>=0)s=s.replace(/\./g,'').replace(',','.');return parseFloat(s);}
+function nextDue(first){var d=new Date(first);if(isNaN(d))return null;var n=new Date(),day=d.getUTCDate(),t0=new Date(n.getFullYear(),n.getMonth(),n.getDate()),c=new Date(n.getFullYear(),n.getMonth(),day);if(c<t0)c=new Date(n.getFullYear(),n.getMonth()+1,day);return c.getFullYear()+'-'+('0'+(c.getMonth()+1)).slice(-2)+'-'+('0'+c.getDate()).slice(-2);}
+function loanHtml(l,ix){var bits=[],nd=nextDue(l.first),pc=loanx[l.contractNo]!=null?loanx[l.contractNo]:l.nextAmount;
+  if(l.total&&l.paid!=null)bits.push(l.paid+' de '+l.total+' parcelas');
+  if(nd)bits.push('vence '+dmy(nd));
+  var val=l.balance!=null?l.balance:l.contract;
+  return '<div class="acc" data-li="'+ix+'" style="cursor:pointer">'+logoH(l,'lg').replace('class="lg"','class="lg" style="background:'+bankColor(l)+'"')+'<div class="im"><div class="nm">'+esc(l.name||'Financiamento')+'</div><div class="sb">'+esc(bankInst(l)+(bits.length?' · '+bits.join(' · '):''))+'</div>'+(pc?'<div class="sb">Parcela atual '+L.brl(pc)+'</div>':'<div class="sb" style="color:var(--blue)">Toque para informar a parcela</div>')+'</div><div class="vl">'+L.brl(val||0)+'<div class="sb" style="text-align:right;font-weight:500">'+(l.balance!=null?'saldo devedor':'valor contratado')+'</div></div></div>';}
+function paintAssets(){var tot=0,h='<div class="h2r"><h2>Meus ativos</h2><button class="rf" id="asAdd" type="button" aria-label="Adicionar ativo" style="font-size:22px;font-weight:600">+</button></div>';
+  assets.forEach(function(a,i){tot+=a.v||0;h+='<div class="acc" data-ai="'+i+'" style="cursor:pointer"><div class="lg" style="background:#0F766E">'+esc(String(a.n||'?').charAt(0).toUpperCase())+'</div><div class="im"><div class="nm">'+esc(a.n)+'</div><div class="sb">Ativo manual</div></div><div class="vl">'+L.brl(a.v||0)+'</div></div>';});
+  if(!assets.length)h+='<div class="empty">Cofrinhos e investimentos que a Open Finance não traz. Toque em + para cadastrar.</div>';
+  else h+='<div class="kv" style="margin-top:10px"><span>Total em ativos</span><span><b>'+L.brl(tot)+'</b></span></div>';
+  $('bankAssets').innerHTML=h;}
+$('bankAssets').addEventListener('click',function(e){
+  if(e.target.closest('#asAdd')){var n=prompt('Nome do ativo (ex.: Cofrinho Mercado Pago)');if(!n||!n.trim())return;var v=numBR(prompt('Valor atual em R$'));if(isNaN(v))return;assets.push({n:n.trim().slice(0,40),v:Math.round(v*100)/100});saveAssets();paintAssets();return;}
+  var r=e.target.closest('[data-ai]');if(!r)return;var a=assets[+r.getAttribute('data-ai')];if(!a)return;
+  var s=prompt(a.n+' — novo valor em R$ (deixe vazio para remover)',String(a.v).replace('.',','));if(s===null)return;
+  if(!s.trim()){if(confirm('Remover "'+a.n+'"?'))assets.splice(+r.getAttribute('data-ai'),1);}else{var v=numBR(s);if(isNaN(v))return;a.v=Math.round(v*100)/100;}
+  saveAssets();paintAssets();});
+$('bankLoans').addEventListener('click',function(e){var r=e.target.closest('[data-li]');if(!r)return;var l=loansData[+r.getAttribute('data-li')];if(!l)return;
+  var s=prompt('Valor da parcela atual de '+(l.name||'financiamento')+' (R$). Vazio = limpar.',loanx[l.contractNo]!=null?String(loanx[l.contractNo]).replace('.',','):'');if(s===null)return;
+  if(!s.trim())delete loanx[l.contractNo];else{var v=numBR(s);if(isNaN(v))return;loanx[l.contractNo]=Math.round(v*100)/100;}
+  saveAssets();paintBank(bankRaw);});
 function ago(iso){var m=Math.round((Date.now()-new Date(iso).getTime())/60000);if(isNaN(m))return '';if(m<1)return 'agora mesmo';if(m<60)return 'há '+m+' min';return 'há '+Math.round(m/60)+' h';}
 function paintBank(r){
   var sec=$('bankSec');if(!r||!r.enabled){sec.classList.add('hide');return;}
-  sec.classList.remove('hide');bankData=r.accounts||[];
+  sec.classList.remove('hide');bankRaw=r;bankData=r.accounts||[];
   var cards=[],accs=[];bankData.forEach(function(a,ix){if(a.type==='CREDIT'&&a.credit)cards.push(cardHtml(a,ix));else accs.push(accHtml(a));});
   $('bank').innerHTML=cards.join('')||'';$('bank').classList.toggle('hide',!cards.length);
   $('bankDots').innerHTML=cards.length>1?cards.map(function(x,i){return '<i'+(i?'':' class="on"')+'></i>';}).join(''):'';
   $('bankAcc').innerHTML=accs.join('')||(cards.length?'':'<div class="empty">Nenhuma conta encontrada no Open Finance.</div>');
-  $('bankLoans').innerHTML=(r.loans||[]).map(loanHtml).join('');
+  loansData=r.loans||[];$('bankLoans').innerHTML=loansData.map(loanHtml).join('');paintAssets();
   $('bankUpd').textContent=r.updatedAt?'Atualizado '+ago(r.updatedAt):'';
 }
 function bankLoad(force){
@@ -329,10 +354,10 @@ $('mesBody').addEventListener('click',function(e){if(e.target.id==='mRf'){e.prev
 /* instalar e backup */
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;$('install').classList.remove('hide');$('instNote').classList.add('hide');});
 $('install').addEventListener('click',function(){if(!deferred)return;deferred.prompt();deferred=null;$('install').classList.add('hide');});
-$('exp').addEventListener('click',function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,1)],{type:'application/json'}));a.download='contas-backup.json';document.body.appendChild(a);a.click();a.remove();});
+$('exp').addEventListener('click',function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(Object.assign({},state,{assets:assets,loanx:loanx}),null,1)],{type:'application/json'}));a.download='contas-backup.json';document.body.appendChild(a);a.click();a.remove();});
 $('imp').addEventListener('change',function(){
   var f=this.files[0];if(!f)return;var r=new FileReader();
-  r.onload=function(){try{var d=JSON.parse(r.result);if(!d||!Array.isArray(d.bills))throw 0;state={bills:d.bills,settings:d.settings||state.settings};$('sDays').value=String(state.settings.days);$('sTime').value=state.settings.time;$('sTime2').value=state.settings.time2||'';save();render();alert('Backup restaurado.');}catch(e){alert('Arquivo de backup inválido.');}};
+  r.onload=function(){try{var d=JSON.parse(r.result);if(!d||!Array.isArray(d.bills))throw 0;state={bills:d.bills,settings:d.settings||state.settings};if(Array.isArray(d.assets)){assets=d.assets;loanx=d.loanx||{};saveAssets();}$('sDays').value=String(state.settings.days);$('sTime').value=state.settings.time;$('sTime2').value=state.settings.time2||'';save();render();alert('Backup restaurado.');}catch(e){alert('Arquivo de backup inválido.');}};
   r.readAsText(f);this.value='';
 });
 /* rotas */
