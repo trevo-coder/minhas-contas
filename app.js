@@ -196,21 +196,25 @@ function daysTo(iso){if(!iso)return null;var t=new Date(),a=Date.UTC(t.getFullYe
 function closeTxt(c){var n=daysTo(c.closeDate);if(n==null)return '';if(n<0)return 'Fechada';if(n===0)return 'Fecha hoje';if(n===1)return 'Fecha amanhã';return 'Fecha em '+n+' dias';}
 function last4(a){var n=String(a.number||'').replace(/\D/g,'');return n.length>=4?n.slice(-4):'';}
 function cap(s){s=String(s||'');return s.charAt(0).toUpperCase()+s.slice(1).toLowerCase();}
-function bankColor(a){return /^[0-9a-f]{6}$/i.test(a.color||'')?'#'+a.color:'#1E40AF';}
+function bankColor(a){var c=String(a.color||'').replace('#','');return /^[0-9a-f]{6}$/i.test(c)?'#'+c:'#1E40AF';}
+function logoH(a,cl){var i=bankInst(a).charAt(0);return '<span class="'+cl+'">'+(a.logo?'<img src="'+esc(a.logo)+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()">':'')+'<em>'+esc(i)+'</em></span>';}
+var SUBT={CHECKING_ACCOUNT:'Conta corrente',SAVINGS_ACCOUNT:'Poupança'};
 function bankInst(a){return a.institution||'Cartão';}
 function cardSub(a){var c=a.credit||{},t=[];if(a.name&&a.name.toLowerCase()!==bankInst(a).toLowerCase())t.push(a.name);if(c.brand)t.push(c.brand);return t.map(cap).join(' · ');}
 function pctUsed(c){return (c.limit&&c.available!=null)?Math.min(100,Math.max(0,Math.round((c.limit-c.available)/c.limit*100))):0;}
 function cardHtml(a,ix){
   var c=a.credit,l4=last4(a),v=c.openAmount!=null?c.openAmount:(a.balance||0);
   return '<button class="cc" type="button" data-ci="'+ix+'" style="background-color:'+bankColor(a)+'" aria-label="Detalhes do cartão '+esc(bankInst(a))+'">'+
-    '<div class="cct"><b>'+esc(bankInst(a))+'</b><span>'+esc(cardSub(a))+'</span></div>'+
+    '<div class="cct"><b class="bn">'+logoH(a,'ll')+esc(bankInst(a))+'</b><span>'+esc(cardSub(a))+'</span></div>'+
     '<div class="ccl">Fatura atual'+(c.estimated?' · estimada':'')+'</div><div class="ccv">'+L.brl(v)+'</div>'+
     '<div class="ccs">'+closeTxt(c)+' · vence '+dmy(c.dueDate)+'</div>'+
     (c.limit?'<div class="ccb"><i style="width:'+pctUsed(c)+'%"></i></div><div class="ccf"><span>Disponível '+L.brl(c.available||0)+'</span><span>'+(l4?'•••• '+l4:'Limite '+L.brl(c.limit))+'</span></div>':'')+'</button>';
 }
 function accHtml(a){
-  return '<div class="acc"><div class="lg" style="background:'+bankColor(a)+'">'+esc(bankInst(a).charAt(0))+'</div><div class="im"><div class="nm">Conta '+esc(bankInst(a))+'</div><div class="sb">Saldo em conta</div></div><div class="vl">'+L.brl(a.balance||0)+'</div></div>';
+  return '<div class="acc">'+logoH(a,'lg').replace('class="lg"','class="lg" style="background:'+bankColor(a)+'"')+'<div class="im"><div class="nm">'+esc(bankInst(a))+' · '+esc(SUBT[a.subtype]||'Conta')+'</div><div class="sb">Saldo em conta</div></div><div class="vl">'+L.brl(a.balance||0)+'</div></div>';
 }
+function loanHtml(l){var bits=[];if(l.total&&l.paid!=null)bits.push(l.paid+' de '+l.total+' parcelas');else if(l.remaining!=null)bits.push(l.remaining+' parcelas restantes');if(l.next)bits.push('próx. '+dmy(l.next));
+  return '<div class="acc">'+logoH(l,'lg').replace('class="lg"','class="lg" style="background:'+bankColor(l)+'"')+'<div class="im"><div class="nm">'+esc(l.name||'Financiamento')+'</div><div class="sb">'+esc(bankInst(l)+(bits.length?' · '+bits.join(' · '):''))+'</div></div><div class="vl">'+(l.balance!=null?L.brl(l.balance):'')+'</div></div>';}
 function ago(iso){var m=Math.round((Date.now()-new Date(iso).getTime())/60000);if(isNaN(m))return '';if(m<1)return 'agora mesmo';if(m<60)return 'há '+m+' min';return 'há '+Math.round(m/60)+' h';}
 function paintBank(r){
   var sec=$('bankSec');if(!r||!r.enabled){sec.classList.add('hide');return;}
@@ -219,6 +223,7 @@ function paintBank(r){
   $('bank').innerHTML=cards.join('')||'';$('bank').classList.toggle('hide',!cards.length);
   $('bankDots').innerHTML=cards.length>1?cards.map(function(x,i){return '<i'+(i?'':' class="on"')+'></i>';}).join(''):'';
   $('bankAcc').innerHTML=accs.join('')||(cards.length?'':'<div class="empty">Nenhuma conta encontrada no Open Finance.</div>');
+  $('bankLoans').innerHTML=(r.loans||[]).map(loanHtml).join('');
   $('bankUpd').textContent=r.updatedAt?'Atualizado '+ago(r.updatedAt):'';
 }
 function bankLoad(force){

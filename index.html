@@ -125,7 +125,10 @@ button:focus-visible,a:focus-visible{outline:3px solid #93B4FF;outline-offset:2p
 .dots{display:flex;justify-content:center;gap:6px;margin:2px 0 4px}.dots i{width:6px;height:6px;border-radius:3px;background:#CBD5E1;transition:all .2s}.dots i.on{width:18px;background:var(--blue2)}
 .upd{text-align:center;font-size:12px;color:var(--mut);margin-bottom:6px}
 .acc{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 14px;margin-top:8px}
-.acc .lg{flex-shrink:0;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:700}.acc .im{flex:1;min-width:0}
+.acc .lg{flex-shrink:0;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:700;position:relative;overflow:hidden}
+.lg img,.ll img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;border-radius:inherit}.lg img{padding:5px;box-sizing:border-box}.ll img{padding:3px;box-sizing:border-box}
+.ll{position:relative;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.22);overflow:hidden;vertical-align:middle;margin-right:9px;font-size:14px}.ll em,.lg em{font-style:normal}
+.cct b.bn{display:flex;align-items:center}.acc .im{flex:1;min-width:0}
 .skl{height:190px;border-radius:26px;background:linear-gradient(90deg,#E2E8F0,#F1F5F9,#E2E8F0);background-size:200% 100%;animation:sk 1.2s linear infinite;flex:0 0 86%}
 @keyframes sk{to{background-position:-200% 0}}
 .cbar{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:14px}.cbar .tx{flex:0 0 112px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cbar .tr{flex:1;height:8px;border-radius:4px;background:#E8EDFB;overflow:hidden}.cbar .tr i{display:block;height:100%;border-radius:4px}.cbar .vv{flex:0 0 auto;font-weight:600;font-size:13px}
@@ -155,7 +158,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #93B4FF;outline-offset:2p
   <section class="view" id="v-inicio">
     <div class="hero"><small id="hMes">Falta pagar</small><span class="v" id="sLeft">R$ 0,00</span><div class="pb"><i id="sBar" style="width:0"></i></div><p id="sPct"></p></div>
     <div id="bankSec" class="hide"><div class="h2r"><h2>Meus cartões</h2><button class="rf" id="bankRf" type="button" aria-label="Atualizar cartões"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg></button></div>
-      <div class="cards" id="bank"></div><div class="dots" id="bankDots"></div><div class="upd" id="bankUpd"></div><div id="bankAcc"></div></div>
+      <div class="cards" id="bank"></div><div class="dots" id="bankDots"></div><div class="upd" id="bankUpd"></div><div id="bankAcc"></div><div id="bankLoans"></div></div>
     <div class="grid">
       <div class="stat"><small>Total do mês</small><b id="sTotal">R$ 0,00</b></div>
       <div class="stat"><small>Já pago</small><b id="sPaid">R$ 0,00</b></div>
@@ -249,7 +252,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #93B4FF;outline-offset:2p
   <h3 id="cNome"></h3><span class="big" id="cVal"></span><div id="cBody"></div>
   <div class="acts"><button class="btn" id="cAdd" type="button">Adicionar fatura às minhas contas</button><button class="btn o" id="cClose" type="button">Fechar</button></div></div></div>
 
-<script src="logic.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="logic.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
