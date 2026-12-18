@@ -157,7 +157,7 @@ function acctSync(){
     });
   }).catch(function(){if(sess)aSet('Não foi possível sincronizar agora. Tentaremos de novo.');});
 }
-function syncAll(){return acctSync().then(sync);}
+function syncAll(){return acctSync().then(sync).then(function(){bankLoad();});}
 function setMode(m){mode=m;$('mLogin').setAttribute('aria-pressed',m==='login');$('mSignup').setAttribute('aria-pressed',m==='signup');$('aGo').textContent=m==='login'?'Entrar':'Criar conta';$('aPass').setAttribute('autocomplete',m==='login'?'current-password':'new-password');$('aErr').textContent='';$('authSub').textContent=m==='login'?'Entre para ver suas contas em qualquer aparelho.':'Crie sua conta para salvar suas contas na nuvem.';}
 $('mLogin').addEventListener('click',function(){setMode('login');});$('mSignup').addEventListener('click',function(){setMode('signup');});
 $('aSee').addEventListener('change',function(){$('aPass').type=this.checked?'text':'password';});
@@ -165,7 +165,7 @@ $('authForm').addEventListener('submit',function(e){
   e.preventDefault();var go=$('aGo'),err=$('aErr');err.textContent='';go.disabled=true;
   post({action:mode==='login'?'login':'signup',email:$('aEmail').value.trim(),password:$('aPass').value}).then(function(r){
     if(!r.ok){err.textContent=r.error||'Não foi possível entrar.';return;}
-    saveSess(r);$('aPass').value='';$('aSee').checked=false;$('aPass').type='password';hideAuth();aSet('Sincronizando…');acctSync().then(sync);
+    saveSess(r);$('aPass').value='';$('aSee').checked=false;$('aPass').type='password';hideAuth();aSet('Sincronizando…');syncAll();
   }).catch(function(){err.textContent='Sem conexão. Tente de novo.';}).then(function(){go.disabled=false;});
 });
 $('logout').addEventListener('click',function(){
@@ -184,6 +184,34 @@ $('pwForm').addEventListener('submit',function(e){
   }).catch(function(){m.textContent='Sem conexão. Tente de novo.';});
 });
 window.addEventListener('online',syncAll);
+
+/* Open Finance (Pluggy Passport) */
+var BANK='https://liiofzhaftkpqfwheatw.supabase.co/functions/v1/bank';
+function dmy(iso){if(!iso)return '—';var d=new Date(iso);return isNaN(d)?'—':('0'+d.getUTCDate()).slice(-2)+'/'+('0'+(d.getUTCMonth()+1)).slice(-2);}
+function bankLoad(force){
+  if(!sess||!navigator.onLine)return;
+  tok().then(function(t){return fetch(BANK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t,action:'summary',force:!!force})}).then(function(r){return r.json();});}).then(function(r){
+    var sec=$('bankSec');if(!r||!r.enabled){sec.classList.add('hide');return;}
+    sec.classList.remove('hide');
+    $('bank').innerHTML=(r.accounts||[]).map(function(a,ix){
+      if(a.type==='CREDIT'&&a.credit){var c=a.credit,used=(c.limit&&c.available!=null)?Math.max(0,Math.round((c.limit-c.available)/c.limit*100)):0;
+        return '<div class="catr"><div><span>'+esc(a.name||'Cartão')+(c.brand?' · '+esc(c.brand):'')+'</span><span>'+L.brl(a.balance||0)+'</span></div>'+
+          '<div class="sb" style="margin-top:6px">Fatura atual · fecha '+dmy(c.closeDate)+' · vence '+dmy(c.dueDate)+'</div>'+
+          (c.limit?'<div class="pb"><i style="width:'+used+'%"></i></div><div class="sb" style="margin-top:6px">Limite disponível '+L.brl(c.available||0)+' de '+L.brl(c.limit)+'</div>':'')+
+          (c.dueDate?'<button class="btn o" type="button" data-bk="'+ix+'" style="margin-top:12px;min-height:44px;padding:10px">Adicionar fatura às minhas contas</button>':'')+'</div>';}
+      return '<div class="catr"><div><span>'+esc(a.name||'Conta')+'</span><span>'+L.brl(a.balance||0)+'</span></div><div class="sb" style="margin-top:6px">Saldo em conta</div></div>';
+    }).join('')||'<div class="empty">Nenhuma conta encontrada no Open Finance.</div>';
+    window.__bank=r.accounts||[];
+  }).catch(function(){});
+}
+$('bank').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-bk]');if(!b)return;var a=(window.__bank||[])[+b.getAttribute('data-bk')];if(!a||!a.credit)return;
+  var day=new Date(a.credit.dueDate).getUTCDate();
+  var ex=state.bills.filter(function(x){return x.name===(a.name||'Cartão')+' (fatura)';})[0];
+  var d={name:(a.name||'Cartão')+' (fatura)',day:day,value:a.balance||null,cat:'Cartão',obs:'Importado do Open Finance'};
+  if(ex)Object.assign(ex,d);else{d.id=String(Date.now())+Math.random().toString(36).slice(2,6);d.paid={};state.bills.push(d);}
+  save();render();b.textContent='Fatura adicionada em Contas';b.disabled=true;
+});
 /* instalar e backup */
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;$('install').classList.remove('hide');$('instNote').classList.add('hide');});
 $('install').addEventListener('click',function(){if(!deferred)return;deferred.prompt();deferred=null;$('install').classList.add('hide');});
@@ -202,7 +230,7 @@ function route(){
 }
 window.addEventListener('hashchange',route);
 var d=new Date();$('mes').textContent=MESL[d.getMonth()]+' de '+d.getFullYear();$('hMes').textContent='Falta pagar em '+MESL[d.getMonth()];
-route();render();status();if(sess){hideAuth();acctSync();}else showAuth();
+route();render();status();if(sess){hideAuth();acctSync().then(function(){bankLoad();});}else showAuth();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(function(){return reg();}).then(function(r){return r.pushManager?r.pushManager.getSubscription():null;}).then(function(s){sub=s;status();acctSync().then(sync);}).catch(status);}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){render();syncAll();}});
 setInterval(render,60000);
