@@ -172,7 +172,7 @@ $('logout').addEventListener('click',function(){
   if(!confirm('Sair da conta? As contas deste aparelho serão apagadas (elas continuam salvas na nuvem).'))return;
   var ep=sub&&sub.endpoint;if(ep)post({action:'unsubscribe',endpoint:ep}).catch(function(){});
   if(sub)sub.unsubscribe().catch(function(){});sub=null;
-  try{localStorage.removeItem(SK);localStorage.removeItem(KEY);localStorage.removeItem(DK);}catch(e){}
+  try{localStorage.removeItem(SK);localStorage.removeItem(KEY);localStorage.removeItem(DK);localStorage.removeItem('contas-bank');}catch(e){}
   L.idbSet('state',null).catch(function(){});L.idbSet('notified',{}).catch(function(){});
   sess=null;state=L.defaults();$('sDays').value='1';$('sTime').value='09:00';render();status();$('aEmail').value='';setMode('login');showAuth();
 });
@@ -186,32 +186,81 @@ $('pwForm').addEventListener('submit',function(e){
 window.addEventListener('online',syncAll);
 
 /* Open Finance (Pluggy Passport) */
-var BANK='https://liiofzhaftkpqfwheatw.supabase.co/functions/v1/bank';
+var BANK='https://liiofzhaftkpqfwheatw.supabase.co/functions/v1/bank',BK='contas-bank';
+var CATC=['#8A05BE','#2563EB','#0891B2','#16A34A','#CA8A04','#EA580C','#DB2777','#64748B'];
+var bankData=null,cardIx=null;
 function dmy(iso){if(!iso)return '—';var d=new Date(iso);return isNaN(d)?'—':('0'+d.getUTCDate()).slice(-2)+'/'+('0'+(d.getUTCMonth()+1)).slice(-2);}
-function bankLoad(force){
-  if(!sess||!navigator.onLine)return;
-  tok().then(function(t){return fetch(BANK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t,action:'summary',force:!!force})}).then(function(r){return r.json();});}).then(function(r){
-    var sec=$('bankSec');if(!r||!r.enabled){sec.classList.add('hide');return;}
-    sec.classList.remove('hide');
-    $('bank').innerHTML=(r.accounts||[]).map(function(a,ix){
-      if(a.type==='CREDIT'&&a.credit){var c=a.credit,used=(c.limit&&c.available!=null)?Math.max(0,Math.round((c.limit-c.available)/c.limit*100)):0;
-        return '<div class="catr"><div><span>'+esc(a.name||'Cartão')+(c.brand?' · '+esc(c.brand):'')+'</span><span>'+L.brl(c.openAmount!=null?c.openAmount:(a.balance||0))+'</span></div>'+
-          '<div class="sb" style="margin-top:6px">Fatura atual'+(c.estimated?' (estimada)':'')+' · fecha '+dmy(c.closeDate)+' · vence '+dmy(c.dueDate)+'</div>'+
-          (c.used!=null?'<div class="sb" style="margin-top:6px">Total usado do limite (com parcelas futuras) '+L.brl(c.used)+'</div>':'')+
-          (c.limit?'<div class="pb"><i style="width:'+used+'%"></i></div><div class="sb" style="margin-top:6px">Limite disponível '+L.brl(c.available||0)+' de '+L.brl(c.limit)+'</div>':'')+
-          (c.dueDate?'<button class="btn o" type="button" data-bk="'+ix+'" style="margin-top:12px;min-height:44px;padding:10px">Adicionar fatura às minhas contas</button>':'')+'</div>';}
-      return '<div class="catr"><div><span>'+esc(a.name||'Conta')+'</span><span>'+L.brl(a.balance||0)+'</span></div><div class="sb" style="margin-top:6px">Saldo em conta</div></div>';
-    }).join('')||'<div class="empty">Nenhuma conta encontrada no Open Finance.</div>';
-    window.__bank=r.accounts||[];
-  }).catch(function(){});
+function daysTo(iso){if(!iso)return null;var t=new Date(),a=Date.UTC(t.getFullYear(),t.getMonth(),t.getDate()),d=new Date(iso);return Math.round((Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-a)/864e5);}
+function closeTxt(c){var n=daysTo(c.closeDate);if(n==null)return '';if(n<0)return 'Fechada';if(n===0)return 'Fecha hoje';if(n===1)return 'Fecha amanhã';return 'Fecha em '+n+' dias';}
+function last4(a){var n=String(a.number||'').replace(/\D/g,'');return n.length>=4?n.slice(-4):'';}
+function cap(s){s=String(s||'');return s.charAt(0).toUpperCase()+s.slice(1).toLowerCase();}
+function bankColor(a){return /^[0-9a-f]{6}$/i.test(a.color||'')?'#'+a.color:'#1E40AF';}
+function bankInst(a){return a.institution||'Cartão';}
+function cardSub(a){var c=a.credit||{},t=[];if(a.name&&a.name.toLowerCase()!==bankInst(a).toLowerCase())t.push(a.name);if(c.brand)t.push(c.brand);return t.map(cap).join(' · ');}
+function pctUsed(c){return (c.limit&&c.available!=null)?Math.min(100,Math.max(0,Math.round((c.limit-c.available)/c.limit*100))):0;}
+function cardHtml(a,ix){
+  var c=a.credit,l4=last4(a),v=c.openAmount!=null?c.openAmount:(a.balance||0);
+  return '<button class="cc" type="button" data-ci="'+ix+'" style="background-color:'+bankColor(a)+'" aria-label="Detalhes do cartão '+esc(bankInst(a))+'">'+
+    '<div class="cct"><b>'+esc(bankInst(a))+'</b><span>'+esc(cardSub(a))+'</span></div>'+
+    '<div class="ccl">Fatura atual'+(c.estimated?' · estimada':'')+'</div><div class="ccv">'+L.brl(v)+'</div>'+
+    '<div class="ccs">'+closeTxt(c)+' · vence '+dmy(c.dueDate)+'</div>'+
+    (c.limit?'<div class="ccb"><i style="width:'+pctUsed(c)+'%"></i></div><div class="ccf"><span>Disponível '+L.brl(c.available||0)+'</span><span>'+(l4?'•••• '+l4:'Limite '+L.brl(c.limit))+'</span></div>':'')+'</button>';
 }
-$('bank').addEventListener('click',function(e){
-  var b=e.target.closest('button[data-bk]');if(!b)return;var a=(window.__bank||[])[+b.getAttribute('data-bk')];if(!a||!a.credit)return;
-  var day=new Date(a.credit.dueDate).getUTCDate();
-  var ex=state.bills.filter(function(x){return x.name===(a.name||'Cartão')+' (fatura)';})[0];
-  var d={name:(a.name||'Cartão')+' (fatura)',day:day,value:(a.credit.openAmount!=null?a.credit.openAmount:null),cat:'Cartão',obs:'Importado do Open Finance'};
+function accHtml(a){
+  return '<div class="acc"><div class="lg" style="background:'+bankColor(a)+'">'+esc(bankInst(a).charAt(0))+'</div><div class="im"><div class="nm">Conta '+esc(bankInst(a))+'</div><div class="sb">Saldo em conta</div></div><div class="vl">'+L.brl(a.balance||0)+'</div></div>';
+}
+function ago(iso){var m=Math.round((Date.now()-new Date(iso).getTime())/60000);if(isNaN(m))return '';if(m<1)return 'agora mesmo';if(m<60)return 'há '+m+' min';return 'há '+Math.round(m/60)+' h';}
+function paintBank(r){
+  var sec=$('bankSec');if(!r||!r.enabled){sec.classList.add('hide');return;}
+  sec.classList.remove('hide');bankData=r.accounts||[];
+  var cards=[],accs=[];bankData.forEach(function(a,ix){if(a.type==='CREDIT'&&a.credit)cards.push(cardHtml(a,ix));else accs.push(accHtml(a));});
+  $('bank').innerHTML=cards.join('')||'';$('bank').classList.toggle('hide',!cards.length);
+  $('bankDots').innerHTML=cards.length>1?cards.map(function(x,i){return '<i'+(i?'':' class="on"')+'></i>';}).join(''):'';
+  $('bankAcc').innerHTML=accs.join('')||(cards.length?'':'<div class="empty">Nenhuma conta encontrada no Open Finance.</div>');
+  $('bankUpd').textContent=r.updatedAt?'Atualizado '+ago(r.updatedAt):'';
+}
+function bankLoad(force){
+  if(!sess)return;
+  if(!bankData){try{var c=JSON.parse(localStorage.getItem(BK)||'null');if(c&&c.enabled)paintBank(c);}catch(e){}}
+  if(!navigator.onLine)return;
+  var rf=$('bankRf');rf.classList.add('spin');
+  tok().then(function(t){return fetch(BANK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t,action:'summary',force:!!force})}).then(function(r){return r.json();});}).then(function(r){
+    rf.classList.remove('spin');if(!r||r.error)return;
+    try{localStorage.setItem(BK,JSON.stringify(r));}catch(e){}
+    paintBank(r);if(cardIx!=null&&$('scCard').classList.contains('on'))openCard(cardIx);
+  }).catch(function(){rf.classList.remove('spin');});
+}
+$('bankRf').addEventListener('click',function(){bankLoad(true);});
+$('bank').addEventListener('scroll',function(){
+  var el=this,kids=el.children;if(kids.length<2)return;var best=0,bd=1e9,mid=el.scrollLeft+el.clientWidth/2;
+  for(var i=0;i<kids.length;i++){var d=Math.abs(kids[i].offsetLeft+kids[i].offsetWidth/2-mid);if(d<bd){bd=d;best=i;}}
+  var ds=$('bankDots').children;for(var j=0;j<ds.length;j++)ds[j].className=j===best?'on':'';
+},{passive:true});
+function openCard(ix){
+  var a=(bankData||[])[ix];if(!a||!a.credit)return;cardIx=ix;var c=a.credit;
+  $('cNome').textContent=bankInst(a)+(cardSub(a)?' · '+cardSub(a):'');
+  $('cVal').textContent=L.brl(c.openAmount!=null?c.openAmount:(a.balance||0));
+  var kv=[['Fatura atual',(c.estimated?'Estimada · ':'')+closeTxt(c)],['Fechamento',dmy(c.closeDate)],['Vencimento',dmy(c.dueDate)]];
+  if(c.limit){kv.push(['Limite total',L.brl(c.limit)]);kv.push(['Limite disponível',L.brl(c.available||0)]);}
+  if(c.used!=null)kv.push(['Total usado (com parcelas futuras)',L.brl(c.used)]);
+  var h=kv.map(function(x){return '<div class="kv"><span>'+x[0]+'</span><span>'+esc(x[1])+'</span></div>';}).join('');
+  var cats=c.cats||{},ks=Object.keys(cats).sort(function(x,y){return cats[y]-cats[x];}),tot=0;ks.forEach(function(k){tot+=cats[k];});
+  if(ks.length){h+='<h4>Gastos por categoria</h4>'+ks.slice(0,7).map(function(k,i){return '<div class="cbar"><span class="tx">'+esc(k)+'</span><span class="tr"><i style="width:'+Math.max(4,Math.round(cats[k]/cats[ks[0]]*100))+'%;background:'+CATC[i%CATC.length]+'"></i></span><span class="vv">'+L.brl(cats[k])+'</span></div>';}).join('');}
+  if(c.recent&&c.recent.length){h+='<h4>Últimas compras</h4>'+c.recent.map(function(t){return '<div class="tx2"><span>'+esc(t.n||'Compra')+'<small>'+dmy(t.d)+' · '+esc(t.c)+'</small></span><b>'+L.brl(t.v)+'</b></div>';}).join('');}
+  if(a.bills&&a.bills.length){h+='<h4>Faturas anteriores</h4>'+a.bills.slice(0,4).map(function(b){return '<div class="tx2"><span>Venceu em '+dmy(b.dueDate)+'</span><b>'+L.brl(b.total||0)+'</b></div>';}).join('');}
+  $('cBody').innerHTML=h;
+  var has=!!c.dueDate;$('cAdd').classList.toggle('hide',!has);$('cAdd').disabled=false;$('cAdd').textContent='Adicionar fatura às minhas contas';
+  openSc('scCard');
+}
+$('bank').addEventListener('click',function(e){var b=e.target.closest('.cc');if(b)openCard(+b.getAttribute('data-ci'));});
+$('cClose').addEventListener('click',function(){closeSc('scCard');});
+$('cAdd').addEventListener('click',function(){
+  var a=(bankData||[])[cardIx];if(!a||!a.credit)return;
+  var day=new Date(a.credit.dueDate).getUTCDate(),nm=bankInst(a)+' (fatura)';
+  var ex=state.bills.filter(function(x){return x.name===nm;})[0];
+  var d={name:nm,day:day,value:(a.credit.openAmount!=null?a.credit.openAmount:null),cat:'Cartão',obs:'Importado do Open Finance'};
   if(ex)Object.assign(ex,d);else{d.id=String(Date.now())+Math.random().toString(36).slice(2,6);d.paid={};state.bills.push(d);}
-  save();render();b.textContent='Fatura adicionada em Contas';b.disabled=true;
+  save();render();this.textContent='Fatura adicionada em Contas';this.disabled=true;
 });
 /* instalar e backup */
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;$('install').classList.remove('hide');$('instNote').classList.add('hide');});
