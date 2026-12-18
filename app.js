@@ -1,9 +1,13 @@
 (function(){
 var API='https://liiofzhaftkpqfwheatw.supabase.co/functions/v1/push';
-var KEY='contas-v2',L=Logic,state=L.defaults(),filter='todas',editId=null,deferred=null,sub=null,syncT=null;
+var KEY='contas-v2',L=Logic,state=L.defaults(),filter='todas',editId=null,detId=null,deferred=null,sub=null,syncT=null;
 var $=function(i){return document.getElementById(i);};
-var MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+var MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+var MESL=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 var TITLES={inicio:'Início',contas:'Contas',avisos:'Avisos',ajustes:'Ajustes'};
+var IC={warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  bad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>',
+  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>'};
 try{var s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.bills)state=s;}catch(e){}
 state.settings=state.settings||{days:1,time:'09:00'};
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -11,93 +15,100 @@ function parseVal(s){s=String(s||'').replace(/[^\d,.-]/g,'');if(!s)return null;i
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}L.idbSet('state',state).catch(function(){});clearTimeout(syncT);syncT=setTimeout(sync,800);}
 function reg(){return 'serviceWorker' in navigator?navigator.serviceWorker.ready:Promise.reject();}
 function post(o){return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)}).then(function(r){return r.json();});}
-function label(i){
-  if(i.paid)return ['PAGA',true,'Paga neste mês'];
-  if(i.overdue)return ['ATRASADA',true,'Venceu há '+(-i.diff)+(i.diff===-1?' dia':' dias')];
-  if(i.diff===0)return ['HOJE',true,'Vence hoje'];
-  if(i.diff===1)return ['AMANHÃ',true,'Vence amanhã'];
-  return ['',false,'Vence em '+i.diff+' dias'];
+function tzone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Sao_Paulo';}catch(e){return 'America/Sao_Paulo';}}
+/* estado visual da conta: [texto da etiqueta, classe, descrição] */
+function stat(i){
+  if(i.paid)return ['Paga','ok','Paga neste mês'];
+  if(i.overdue)return ['Atrasada','bad','Venceu há '+(-i.diff)+(i.diff===-1?' dia':' dias')];
+  if(i.diff===0)return ['Hoje','warn','Vence hoje'];
+  if(i.diff===1)return ['Amanhã','warn','Vence amanhã'];
+  return ['','','Vence em '+i.diff+' dias'];
 }
 function rowsAll(){var r=state.bills.map(function(b){return {b:b,i:L.info(b)};});r.sort(function(a,c){return (a.i.paid-c.i.paid)||(a.i.diff-c.i.diff);});return r;}
+function item(r){
+  var b=r.b,i=r.i,t=stat(i);
+  return '<button class="item'+(i.paid?' paga':'')+'" type="button" data-id="'+b.id+'"><div class="dayb"><b>'+i.date.getDate()+'</b><small>'+MES[i.date.getMonth()]+'</small></div>'+
+    '<div class="im"><div class="nm">'+esc(b.name)+'</div><div class="sb">'+t[2]+(b.cat?' · '+esc(b.cat):'')+'</div></div>'+
+    '<div class="rt"><div class="vl">'+(b.value!=null?L.brl(b.value):'—')+'</div>'+(t[0]?'<span class="chip '+t[1]+'">'+t[0]+'</span>':'')+'</div></button>';
+}
 function renderInicio(rows){
-  var tot=0,paid=0,np=0;rows.forEach(function(r){if(r.i.paid)np++;if(r.b.value!=null){tot+=r.b.value;if(r.i.paid)paid+=r.b.value;}});
+  var tot=0,paid=0,np=0,late=0;
+  rows.forEach(function(r){if(r.i.paid)np++;if(r.i.overdue)late++;if(r.b.value!=null){tot+=r.b.value;if(r.i.paid)paid+=r.b.value;}});
   $('sTotal').textContent=L.brl(tot);$('sPaid').textContent=L.brl(paid);$('sLeft').textContent=L.brl(tot-paid);
   var pct=tot?Math.round(paid/tot*100):0;$('sBar').style.width=pct+'%';$('sPct').textContent=pct+'% do total já foi pago';
-  $('sCount').textContent=np+' de '+rows.length;
+  $('sCount').textContent=np+' de '+rows.length;$('sLate').textContent=late;
   var al='';
   rows.forEach(function(r){if(r.i.paid)return;
-    if(r.i.overdue)al+='<div class="box inv" role="status"><b>Em atraso</b><span class="row">'+esc(r.b.name)+' · venceu há '+(-r.i.diff)+(r.i.diff===-1?' dia':' dias')+'</span></div>';
-    else if(r.i.diff<=1)al+='<div class="box inv" role="status"><b>'+(r.i.diff===0?'Vence hoje':'Vence amanhã')+'</b><span class="row">'+esc(r.b.name)+(r.b.value!=null?' · '+L.brl(r.b.value):'')+'</span></div>';});
-  if(!al&&rows.length)al='<div class="box" role="status"><b>Tudo em dia.</b> Nenhuma conta vence hoje ou amanhã.</div>';
+    if(r.i.overdue)al+='<div class="alert bad" role="status"><div class="ic">'+IC.bad+'</div><div><b>Em atraso</b><span>'+esc(r.b.name)+' · '+stat(r.i)[2].toLowerCase()+'</span></div></div>';
+    else if(r.i.diff<=1)al+='<div class="alert warn" role="status"><div class="ic">'+IC.warn+'</div><div><b>'+(r.i.diff===0?'Vence hoje':'Vence amanhã')+'</b><span>'+esc(r.b.name)+(r.b.value!=null?' · '+L.brl(r.b.value):'')+'</span></div></div>';});
+  if(!al)al=rows.length?'<div class="alert ok" role="status"><div class="ic">'+IC.ok+'</div><div><b>Tudo em dia</b><span>Nenhuma conta vence hoje ou amanhã.</span></div></div>':'<div class="empty">Nenhuma conta ainda.<br>Toque no <b>+</b> para cadastrar a primeira.</div>';
   $('alerts').innerHTML=al;
-  var nx=rows.filter(function(r){return !r.i.paid;}).slice(0,5),h='';
-  nx.forEach(function(r){var l=label(r.i);h+='<div class="mini"><b>'+esc(r.b.name)+'</b><span class="row">Dia '+r.b.day+' · '+l[2]+(r.b.value!=null?'<br>'+L.brl(r.b.value):'')+'</span></div>';});
-  $('next').innerHTML=h||'<div class="empty">'+(rows.length?'Todas as contas deste mês estão pagas.':'Ainda não há contas.<br>Toque em Contas e depois em “+ Nova conta”.')+'</div>';
-  var c={};rows.forEach(function(r){if(r.b.value!=null){var k=r.b.cat||'Sem categoria';c[k]=(c[k]||0)+r.b.value;}});
-  h='';Object.keys(c).sort(function(a,b){return c[b]-c[a];}).forEach(function(k){h+='<div class="mini"><b>'+esc(k)+'</b><span class="row">'+L.brl(c[k])+'</span></div>';});
-  $('cats').innerHTML=h||'<div class="empty">Sem valores cadastrados.</div>';
+  var nx=rows.filter(function(r){return !r.i.paid;}).slice(0,5);
+  $('next').innerHTML=nx.map(item).join('')||'<div class="empty">'+(rows.length?'Todas as contas do mês estão pagas.':'Sem contas por aqui.')+'</div>';
+  var c={},mx=0;rows.forEach(function(r){if(r.b.value!=null){var k=r.b.cat||'Sem categoria';c[k]=(c[k]||0)+r.b.value;mx=Math.max(mx,c[k]);}});
+  $('cats').innerHTML=Object.keys(c).sort(function(a,b){return c[b]-c[a];}).map(function(k){return '<div class="catr"><div><span>'+esc(k)+'</span><span>'+L.brl(c[k])+'</span></div><div class="pb"><i style="width:'+Math.round(c[k]/mx*100)+'%"></i></div></div>';}).join('')||'<div class="empty">Cadastre valores para ver o total por categoria.</div>';
 }
 function renderContas(rows){
-  var vis=rows.filter(function(r){return filter==='todas'||(filter==='pend'&&!r.i.paid)||(filter==='pagas'&&r.i.paid);}),h='';
-  if(!vis.length)h='<div class="empty">'+(rows.length?'Nenhuma conta neste filtro.':'Ainda não há contas.<br>Toque em “+ Nova conta”.')+'</div>';
-  vis.forEach(function(r){
-    var b=r.b,i=r.i,l=label(i),cls=i.paid?'paga':((i.overdue||i.diff<=1)?'soon':'');
-    h+='<div class="bill '+cls+'"><div class="day"><small>DIA</small>'+b.day+'</div><div class="n">'+esc(b.name)+'</div>'+
-      (l[0]?'<span class="tag '+(l[1]?'f':'')+'">'+l[0]+'</span>':'')+'<div class="l">'+l[2]+'</div>'+
-      '<div class="l">Data: '+i.date.getDate()+' de '+MESES[i.date.getMonth()]+'</div>'+
-      (b.value!=null?'<div class="l">Valor: '+L.brl(b.value)+'</div>':'')+(b.cat?'<div class="l">Categoria: '+esc(b.cat)+'</div>':'')+(b.obs?'<div class="l">Obs.: '+esc(b.obs)+'</div>':'')+
-      '<div class="acts"><button class="btn'+(i.paid?' o':'')+'" data-a="pay" data-id="'+b.id+'" type="button">'+(i.paid?'Desfazer pagamento':'Marcar como paga')+'</button>'+
-      '<button class="lnk" data-a="edit" data-id="'+b.id+'" type="button">Editar</button><button class="lnk" data-a="del" data-id="'+b.id+'" type="button">Remover</button></div></div>';
-  });
-  $('list').innerHTML=h;
+  var vis=rows.filter(function(r){return filter==='todas'||(filter==='pend'&&!r.i.paid)||(filter==='pagas'&&r.i.paid);});
+  $('list').innerHTML=vis.map(item).join('')||'<div class="empty">'+(rows.length?'Nenhuma conta neste filtro.':'Ainda não há contas.<br>Toque no <b>+</b> para cadastrar.')+'</div>';
 }
 function renderAvisos(){
-  var p=L.pending(state),h='';
-  p.forEach(function(x){h+='<div class="mini"><b>'+esc(x.title)+'</b><span class="row">'+esc(x.body)+'</span></div>';});
-  $('hoje').innerHTML=h||'<div class="empty">Nenhum aviso para hoje até agora.</div>';
+  var p=L.pending(state);
+  $('hoje').innerHTML=p.map(function(x){return '<div class="alert warn"><div class="ic">'+IC.warn+'</div><div><b>'+esc(x.title)+'</b><span>'+esc(x.body)+'</span></div></div>';}).join('')||'<div class="empty">Nenhum aviso para hoje até agora.</div>';
+  var n=state.bills.filter(function(b){var i=L.info(b);return !i.paid&&(i.overdue||i.diff<=1);}).length;
+  $('bellN').textContent=n;$('bellN').classList.toggle('hide',!n);
 }
 function render(){var r=rowsAll();renderInicio(r);renderContas(r);renderAvisos();}
-$('list').addEventListener('click',function(e){
-  var el=e.target.closest('button[data-a]');if(!el)return;
-  var id=el.getAttribute('data-id'),b=state.bills.filter(function(x){return x.id===id;})[0];if(!b)return;
-  var a=el.getAttribute('data-a');
-  if(a==='pay'){b.paid=b.paid||{};var k=L.ym(new Date());if(b.paid[k])delete b.paid[k];else b.paid[k]=true;}
-  else if(a==='edit'){openSheet(b);return;}
-  else if(a==='del'){if(el.getAttribute('data-c')!=='1'){el.setAttribute('data-c','1');el.textContent='Toque de novo para confirmar';return;}state.bills=state.bills.filter(function(x){return x.id!==id;});}
-  save();render();
-});
-document.querySelectorAll('.tab').forEach(function(t){t.addEventListener('click',function(){filter=t.getAttribute('data-f');document.querySelectorAll('.tab').forEach(function(x){x.setAttribute('aria-pressed',x===t?'true':'false');});render();});});
-function openSheet(b){editId=b?b.id:null;$('f').reset();
+/* sheets */
+function openSc(id){$(id).classList.add('on');}
+function closeSc(id){$(id).classList.remove('on');}
+document.querySelectorAll('.scrim').forEach(function(sc){sc.addEventListener('click',function(e){if(e.target===sc)sc.classList.remove('on');});});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')document.querySelectorAll('.scrim.on').forEach(function(s){s.classList.remove('on');});});
+function openForm(b){editId=b?b.id:null;$('f').reset();
   if(b){$('nome').value=b.name;$('dia').value=b.day;$('valor').value=b.value!=null?String(b.value).replace('.',','):'';$('cat').value=b.cat||'';$('obs').value=b.obs||'';}
-  $('fTitle').textContent=b?'Editar conta':'Nova conta';$('sheet').classList.remove('hide');$('nome').focus();}
-function closeSheet(){$('sheet').classList.add('hide');editId=null;}
-$('fab').addEventListener('click',function(){openSheet(null);});
-$('fCancel').addEventListener('click',closeSheet);
+  $('fTitle').textContent=b?'Editar conta':'Nova conta';openSc('scForm');setTimeout(function(){$('nome').focus();},300);}
+function openDet(id){
+  var b=state.bills.filter(function(x){return x.id===id;})[0];if(!b)return;detId=id;var i=L.info(b),t=stat(i);
+  $('dNome').textContent=b.name;$('dVal').textContent=b.value!=null?L.brl(b.value):'Sem valor';
+  var kv=[['Situação',t[2]],['Vencimento','Todo dia '+b.day],['Próxima data',i.date.getDate()+' de '+MESL[i.date.getMonth()]]];
+  if(b.cat)kv.push(['Categoria',b.cat]);if(b.obs)kv.push(['Observação',b.obs]);
+  $('dKv').innerHTML=kv.map(function(x){return '<div class="kv"><span>'+x[0]+'</span><span>'+esc(x[1])+'</span></div>';}).join('');
+  $('dPay').textContent=i.paid?'Desfazer pagamento':'Marcar como paga';$('dPay').className='btn'+(i.paid?' o':' ok');
+  $('dDel').textContent='Remover conta';$('dDel').removeAttribute('data-c');openSc('scDet');
+}
+['next','list'].forEach(function(id){$(id).addEventListener('click',function(e){var el=e.target.closest('.item');if(el)openDet(el.getAttribute('data-id'));});});
+$('dPay').addEventListener('click',function(){var b=state.bills.filter(function(x){return x.id===detId;})[0];if(!b)return;b.paid=b.paid||{};var k=L.ym(new Date());if(b.paid[k])delete b.paid[k];else b.paid[k]=true;save();render();closeSc('scDet');});
+$('dEdit').addEventListener('click',function(){var b=state.bills.filter(function(x){return x.id===detId;})[0];closeSc('scDet');if(b)openForm(b);});
+$('dDel').addEventListener('click',function(){
+  if(this.getAttribute('data-c')!=='1'){this.setAttribute('data-c','1');this.textContent='Toque de novo para confirmar';return;}
+  state.bills=state.bills.filter(function(x){return x.id!==detId;});save();render();closeSc('scDet');
+});
+$('add').addEventListener('click',function(){openForm(null);});
+$('fCancel').addEventListener('click',function(){closeSc('scForm');});
 $('f').addEventListener('submit',function(e){
   e.preventDefault();
   var name=$('nome').value.trim(),day=parseInt($('dia').value,10);if(!name||!(day>=1&&day<=31))return;
   var d={name:name,day:day,value:parseVal($('valor').value),cat:$('cat').value,obs:$('obs').value.trim()};
   if(editId){var b=state.bills.filter(function(x){return x.id===editId;})[0];if(b)Object.assign(b,d);}
   else{d.id=String(Date.now())+Math.random().toString(36).slice(2,6);d.paid={};state.bills.push(d);}
-  closeSheet();save();render();
+  closeSc('scForm');save();render();
 });
+document.querySelectorAll('.seg button').forEach(function(t){t.addEventListener('click',function(){filter=t.getAttribute('data-f');document.querySelectorAll('.seg button').forEach(function(x){x.setAttribute('aria-pressed',x===t?'true':'false');});render();});});
+$('bell').addEventListener('click',function(){location.hash='#avisos';});
 $('sDays').value=String(state.settings.days);$('sTime').value=state.settings.time;
-$('sDays').addEventListener('change',function(){state.settings.days=parseInt(this.value,10);save();render();});
-$('sTime').addEventListener('change',function(){state.settings.time=this.value||'09:00';save();render();});
+$('sDays').addEventListener('change',function(){state.settings.days=parseInt(this.value,10);save();render();status();});
+$('sTime').addEventListener('change',function(){state.settings.time=this.value||'09:00';save();render();status();});
 /* push */
 function b64(s){var p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')),o=new Uint8Array(r.length);for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o;}
-function sync(){
-  if(!sub)return;
-  var tz='America/Sao_Paulo';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||tz;}catch(e){}
-  post({action:'sync',subscription:sub.toJSON(),bills:state.bills,settings:state.settings,tz:tz}).catch(function(){});
-}
+function payload(){return {action:'sync',subscription:sub.toJSON(),bills:state.bills,settings:state.settings,tz:tzone()};}
+function sync(){if(!sub)return;post(payload()).catch(function(){});}
 function status(){
   var el=$('nStatus'),en=$('nEnable'),te=$('nTest'),of=$('nOff');
   [en,te,of].forEach(function(x){x.classList.add('hide');});
   if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){el.textContent='Este navegador não suporta notificações. No iPhone, instale o app na Tela de Início primeiro.';return;}
   if(Notification.permission==='denied'){el.textContent='Bloqueadas. Libere nas configurações do navegador ou do app.';return;}
-  if(sub){el.textContent='Ativas. Você recebe os avisos mesmo com o app fechado.';te.classList.remove('hide');of.classList.remove('hide');}
-  else{el.textContent='Desativadas.';en.classList.remove('hide');}
+  if(sub){el.textContent='Ativas. Você recebe os avisos mesmo com o app fechado, às '+state.settings.time+'.';te.classList.remove('hide');of.classList.remove('hide');}
+  else{el.textContent='Desativadas. Ative para ser avisado antes de cada vencimento.';en.classList.remove('hide');}
 }
 $('nEnable').addEventListener('click',function(){
   var el=$('nStatus');el.textContent='Ativando…';
@@ -108,7 +119,7 @@ $('nEnable').addEventListener('click',function(){
     }).then(function(s){sub=s;sync();status();});
   }).catch(function(){el.textContent='Não foi possível ativar. Verifique a internet e tente de novo.';});
 });
-$('nTest').addEventListener('click',function(){if(!sub)return;var el=$('nStatus');post({action:'sync',subscription:sub.toJSON(),bills:state.bills,settings:state.settings,tz:Intl.DateTimeFormat().resolvedOptions().timeZone}).then(function(){return post({action:'test',endpoint:sub.endpoint});}).then(function(r){el.textContent=r.ok?'Teste enviado. A notificação deve chegar em instantes.':'Falha ao enviar o teste.';}).catch(function(){el.textContent='Falha ao enviar o teste.';});});
+$('nTest').addEventListener('click',function(){if(!sub)return;var el=$('nStatus');post(payload()).then(function(){return post({action:'test',endpoint:sub.endpoint});}).then(function(r){el.textContent=r.ok?'Teste enviado. A notificação deve chegar em instantes.':'Falha ao enviar o teste.';}).catch(function(){el.textContent='Falha ao enviar o teste.';});});
 $('nOff').addEventListener('click',function(){if(!sub)return;var ep=sub.endpoint;post({action:'unsubscribe',endpoint:ep}).catch(function(){});sub.unsubscribe().then(function(){sub=null;status();});});
 /* instalar e backup */
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;$('install').classList.remove('hide');$('instNote').classList.add('hide');});
@@ -123,11 +134,11 @@ $('imp').addEventListener('change',function(){
 function route(){
   var v=(location.hash||'#inicio').slice(1);if(!TITLES[v])v='inicio';
   document.querySelectorAll('.view').forEach(function(s){s.classList.toggle('on',s.id==='v-'+v);});
-  document.querySelectorAll('nav a').forEach(function(a){if(a.getAttribute('data-v')===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
-  $('ttl').textContent=TITLES[v];$('fab').classList.toggle('hide',v!=='contas');window.scrollTo(0,0);
+  document.querySelectorAll('.dock a').forEach(function(a){if(a.getAttribute('data-v')===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+  $('ttl').textContent=TITLES[v];window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',route);
-var d=new Date();$('mes').textContent=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][d.getMonth()]+' '+d.getFullYear();
+var d=new Date();$('mes').textContent=MESL[d.getMonth()]+' de '+d.getFullYear();$('hMes').textContent='Falta pagar em '+MESL[d.getMonth()];
 route();render();status();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(function(){return reg();}).then(function(r){return r.pushManager?r.pushManager.getSubscription():null;}).then(function(s){sub=s;status();sync();}).catch(status);}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){render();sync();}});

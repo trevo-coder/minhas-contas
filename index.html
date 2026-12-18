@@ -3,146 +3,178 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#0B2A9E">
 <title>Minhas Contas</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box;border-radius:0}
+:root{--blue:#0B2A9E;--blue2:#1E40AF;--blue3:#3B82F6;--bg:#F1F3F8;--card:#fff;--ink:#0F172A;--mut:#64748B;--line:#E2E8F0;--ok:#047857;--okbg:#D1FAE5;--warn:#92400E;--warnbg:#FEF3C7;--bad:#B91C1C;--badbg:#FEE2E2;--r:24px;--sp:16px}
+*{box-sizing:border-box}
 html,body{margin:0}
-body{background:#fff;color:#000;font-family:'DM Sans',sans-serif;-webkit-tap-highlight-color:transparent}
-.top{position:sticky;top:0;z-index:5;background:#000;color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;display:flex;align-items:baseline;justify-content:space-between}
-.top h1{margin:0;font-family:'DM Serif Display',serif;font-weight:400;font-size:28px}
-.top span{font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase}
-main{max-width:640px;margin:0 auto;padding:20px 18px calc(110px + env(safe-area-inset-bottom))}
-.view{display:none}.view.on{display:block}
-h2{font-size:13px;font-weight:600;letter-spacing:.2em;margin:28px 0 10px;text-transform:uppercase}
+body{background:var(--bg);color:var(--ink);font-family:'DM Sans',system-ui,sans-serif;-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;background:var(--blue);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 20px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom-left-radius:28px;border-bottom-right-radius:28px;box-shadow:0 8px 24px -12px rgba(11,42,158,.6)}
+.top h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}
+.top small{display:block;font-size:13px;opacity:.8;margin-top:2px}.top small::first-letter{text-transform:uppercase}
+.bell{position:relative;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer}
+.bell svg{width:22px;height:22px}
+.bell i{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;border-radius:10px;background:#FACC15;color:#0F172A;font:700 11px/20px 'DM Sans';text-align:center;padding:0 5px;font-style:normal}
+main{max-width:560px;margin:0 auto;padding:20px 16px calc(130px + env(safe-area-inset-bottom))}
+.view{display:none}.view.on{display:block;animation:in .25s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h2{font-size:17px;font-weight:700;margin:26px 4px 12px}
 h2:first-child{margin-top:0}
-.box{border:2px solid #000;padding:16px 18px;margin-bottom:12px;background:#fff}
-.box.inv{background:#000;color:#fff}
-.k{display:block;font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;margin-bottom:4px}
-.big{display:block;font-family:'DM Serif Display',serif;font-size:36px;line-height:1.1}
-.note{font-size:14px;line-height:1.5;margin:8px 0 0}
-.row{display:block;margin-top:4px;line-height:1.5}
-.bar{height:18px;border:2px solid #000;margin-top:10px}.bar i{display:block;height:100%;background:#000}
-.btn{display:block;width:100%;border:2px solid #000;background:#000;color:#fff;padding:12px 16px;font:inherit;font-weight:600;font-size:15px;min-height:48px;cursor:pointer;text-align:center}
-.btn.o{background:#fff;color:#000}
-.btn+.btn{margin-top:8px}
-.lnk{background:none;border:0;font:inherit;color:#000;text-decoration:underline;text-underline-offset:3px;padding:8px 0;font-size:14px;cursor:pointer;display:block;min-height:40px}
-label{display:block;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin-bottom:14px}
-input,select{display:block;width:100%;margin-top:6px;border:2px solid #000;background:#fff;padding:12px;font:inherit;font-size:17px;min-height:48px;letter-spacing:0;text-transform:none;font-weight:400;color:#000}
-input:focus,select:focus,button:focus-visible{outline:3px solid #000;outline-offset:2px}
-.tabs{display:flex;margin-bottom:12px}
-.tab{flex:1;border:2px solid #000;background:#fff;color:#000;padding:10px 4px;font:inherit;font-weight:600;font-size:14px;min-height:44px;cursor:pointer;margin-left:-2px}
-.tab:first-child{margin-left:0}
-.tab[aria-pressed=true]{background:#000;color:#fff}
-.bill{border:2px solid #000;margin-bottom:12px;padding:16px 18px}
-.bill.soon{border-width:4px}
-.bill.paga{opacity:.55}
-.bill .day{font-family:'DM Serif Display',serif;font-size:40px;line-height:1;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:10px}
-.bill .day small{font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;letter-spacing:.18em;margin-right:8px}
-.bill .n{font-family:'DM Serif Display',serif;font-size:26px;line-height:1.15;overflow-wrap:anywhere;margin-bottom:6px}
-.paga .n{text-decoration:line-through}
-.bill .l{font-size:16px;line-height:1.6}
-.tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.1em;border:1.5px solid #000;padding:2px 8px;margin-bottom:6px}
-.tag.f{background:#000;color:#fff}
-.acts{margin-top:12px}
-.empty{border:2px dashed #000;padding:28px;text-align:center;line-height:1.5}
+.hero{background:linear-gradient(135deg,var(--blue) 0%,var(--blue2) 55%,var(--blue3) 130%);color:#fff;border-radius:var(--r);padding:22px;box-shadow:0 14px 30px -16px rgba(11,42,158,.7)}
+.hero small{font-size:13px;opacity:.85;display:block}
+.hero .v{font-size:38px;font-weight:700;letter-spacing:-.02em;margin:4px 0 14px;display:block}
+.pb{height:8px;border-radius:4px;background:rgba(255,255,255,.25);overflow:hidden}
+.pb i{display:block;height:100%;border-radius:4px;background:#fff;transition:width .5s ease}
+.hero p{margin:10px 0 0;font-size:13px;opacity:.9}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.stat{background:var(--card);border-radius:20px;padding:16px;border:1px solid var(--line)}
+.stat small{display:block;font-size:12px;color:var(--mut);font-weight:500}
+.stat b{display:block;font-size:20px;margin-top:4px;font-weight:700}
+.alert{display:flex;gap:12px;align-items:center;border-radius:20px;padding:14px 16px;margin-bottom:10px}
+.alert .ic{flex-shrink:0;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.7)}
+.alert .ic svg{width:22px;height:22px}
+.alert b{display:block;font-size:15px}.alert span{font-size:14px}
+.alert.warn{background:var(--warnbg);color:var(--warn)}
+.alert.bad{background:var(--badbg);color:var(--bad)}
+.alert.ok{background:var(--okbg);color:var(--ok)}
+.item{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 14px;margin-bottom:10px;cursor:pointer;min-height:68px}
+.item:active{transform:scale(.98)}
+.dayb{flex-shrink:0;width:48px;height:52px;border-radius:14px;background:#E8EDFB;color:var(--blue);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.dayb b{font-size:19px;line-height:1}.dayb small{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.im{flex:1;min-width:0}
+.nm{font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb{font-size:13px;color:var(--mut);margin-top:2px}
+.rt{text-align:right;flex-shrink:0}
+.vl{font-weight:700;font-size:15px}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;margin-top:4px;background:#EEF2F7;color:var(--mut)}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.warn{background:var(--warnbg);color:var(--warn)}.chip.bad{background:var(--badbg);color:var(--bad)}
+.item.paga{opacity:.6}.item.paga .nm{text-decoration:line-through}
+.seg{display:flex;background:#E2E8F0;border-radius:999px;padding:4px;margin-bottom:14px}
+.seg button{flex:1;border:0;background:none;border-radius:999px;padding:10px 4px;font-weight:600;font-size:14px;min-height:40px;cursor:pointer;color:var(--mut)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 4px rgba(15,23,42,.12)}
+.catr{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 16px;margin-bottom:10px}
+.catr div{display:flex;justify-content:space-between;font-weight:600;font-size:15px}
+.catr .pb{background:#E8EDFB;margin-top:10px}.catr .pb i{background:var(--blue2)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:12px}
+.card p{margin:0;font-size:14px;color:var(--mut);line-height:1.55}
+.card .st{font-size:15px;font-weight:600;margin-bottom:12px;display:block}
+.btn{display:block;width:100%;border:0;border-radius:16px;background:var(--blue);color:#fff;font-weight:700;font-size:16px;padding:14px;min-height:52px;cursor:pointer}
+.btn.o{background:#E8EDFB;color:var(--blue)}
+.btn.d{background:var(--badbg);color:var(--bad)}
+.btn.ok{background:var(--ok)}
+.btn+.btn{margin-top:10px}
+.btn:active{transform:scale(.98)}
+label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-bottom:14px}
+input,select{display:block;width:100%;margin-top:6px;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:13px 14px;font:inherit;font-size:16px;color:var(--ink);min-height:50px}
+input:focus,select:focus{outline:3px solid #BFD0FF;border-color:var(--blue2)}
+button:focus-visible,a:focus-visible{outline:3px solid #93B4FF;outline-offset:2px}
+.empty{background:var(--card);border:1.5px dashed #CBD5E1;border-radius:20px;padding:26px;text-align:center;color:var(--mut);line-height:1.5}
 .hide{display:none!important}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:3px solid #000;display:flex;padding-bottom:env(safe-area-inset-bottom)}
-nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 9px;color:#000;text-decoration:none;font-size:12px;font-weight:600;min-height:62px;border-left:2px solid #000}
-nav a:first-child{border-left:0}
-nav a svg{width:24px;height:24px}
-nav a[aria-current=page]{background:#000;color:#fff}
-.fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:5;border:2px solid #000;background:#000;color:#fff;font:inherit;font-weight:600;font-size:16px;padding:14px 20px;min-height:52px;cursor:pointer;box-shadow:4px 4px 0 #fff,4px 4px 0 2px #000}
-.sheet{position:fixed;inset:0;z-index:10;background:#fff;overflow:auto;padding:calc(18px + env(safe-area-inset-top)) 18px 40px}
-.sheet>div{max-width:640px;margin:0 auto}
-.sheet h2{font-family:'DM Serif Display',serif;font-size:32px;font-weight:400;letter-spacing:0;text-transform:none;margin:0 0 18px}
-.mini{border:2px solid #000;padding:12px 14px;margin-bottom:8px;display:block}
-.mini b{font-weight:600}
+/* menu flutuante vidro */
+.dock{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(100% - 28px),520px);z-index:8;height:68px;border-radius:34px;display:flex;align-items:center;padding:0 8px;
+ background:linear-gradient(180deg,rgba(30,64,175,.62),rgba(11,42,158,.82));-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.28);box-shadow:0 18px 40px -12px rgba(11,42,158,.55),inset 0 1px 0 rgba(255,255,255,.35)}
+.dock a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:52px;border-radius:26px;color:rgba(255,255,255,.78);text-decoration:none;font-size:11px;font-weight:600;transition:background .2s,color .2s}
+.dock a svg{width:23px;height:23px}
+.dock a[aria-current=page]{background:rgba(255,255,255,.2);color:#fff}
+.dock .add{flex:0 0 64px;height:64px;margin:-26px 4px 0;border-radius:50%;border:4px solid rgba(255,255,255,.55);background:#fff;color:var(--blue);display:grid;place-items:center;cursor:pointer;box-shadow:0 10px 22px -6px rgba(11,42,158,.6);padding:0}
+.dock .add svg{width:30px;height:30px}
+.dock .add:active{transform:scale(.94)}
+/* sheets */
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(15,23,42,.45);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{width:100%;max-width:560px;max-height:92dvh;overflow:auto;background:#fff;border-radius:28px 28px 0 0;padding:10px 20px calc(24px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.scrim.on .sheet{transform:none}
+.grab{width:42px;height:5px;border-radius:3px;background:#CBD5E1;margin:0 auto 14px}
+.sheet h3{margin:0 0 4px;font-size:22px}
+.sheet .big{font-size:32px;font-weight:700;margin:6px 0 16px;display:block}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv span:first-child{color:var(--mut)}.kv span:last-child{font-weight:600;text-align:right}
+.sheet .acts{margin-top:18px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header class="top"><h1 id="ttl">Início</h1><span id="mes"></span></header>
+<header class="top"><div><h1 id="ttl">Início</h1><small id="mes"></small></div>
+  <button class="bell" id="bell" type="button" aria-label="Ver avisos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><i id="bellN" class="hide">0</i></button>
+</header>
 <main>
   <section class="view" id="v-inicio">
-    <div id="alerts"></div>
-    <h2>Resumo do mês</h2>
-    <div class="box inv"><span class="k">Falta pagar</span><span class="big" id="sLeft">R$ 0,00</span></div>
-    <div class="box"><span class="k">Total do mês</span><span class="big" id="sTotal">R$ 0,00</span></div>
-    <div class="box"><span class="k">Já pago</span><span class="big" id="sPaid">R$ 0,00</span><div class="bar" aria-hidden="true"><i id="sBar" style="width:0"></i></div><p class="note" id="sPct"></p></div>
-    <div class="box"><span class="k">Contas pagas</span><span class="big" id="sCount">0 de 0</span></div>
-    <h2>Próximos vencimentos</h2>
-    <div id="next"></div>
-    <h2>Por categoria</h2>
-    <div id="cats"></div>
+    <div class="hero"><small id="hMes">Falta pagar</small><span class="v" id="sLeft">R$ 0,00</span><div class="pb"><i id="sBar" style="width:0"></i></div><p id="sPct"></p></div>
+    <div class="grid">
+      <div class="stat"><small>Total do mês</small><b id="sTotal">R$ 0,00</b></div>
+      <div class="stat"><small>Já pago</small><b id="sPaid">R$ 0,00</b></div>
+      <div class="stat"><small>Contas pagas</small><b id="sCount">0 de 0</b></div>
+      <div class="stat"><small>Em atraso</small><b id="sLate">0</b></div>
+    </div>
+    <h2>Atenção</h2><div id="alerts"></div>
+    <h2>Próximos vencimentos</h2><div id="next"></div>
+    <h2>Por categoria</h2><div id="cats"></div>
   </section>
 
   <section class="view" id="v-contas">
-    <div class="tabs" role="group" aria-label="Filtro">
-      <button class="tab" type="button" data-f="todas" aria-pressed="true">Todas</button>
-      <button class="tab" type="button" data-f="pend" aria-pressed="false">Pendentes</button>
-      <button class="tab" type="button" data-f="pagas" aria-pressed="false">Pagas</button>
+    <div class="seg" role="group" aria-label="Filtro">
+      <button type="button" data-f="todas" aria-pressed="true">Todas</button>
+      <button type="button" data-f="pend" aria-pressed="false">Pendentes</button>
+      <button type="button" data-f="pagas" aria-pressed="false">Pagas</button>
     </div>
     <div id="list"></div>
   </section>
 
   <section class="view" id="v-avisos">
-    <h2>Notificações no celular</h2>
-    <div class="box"><span class="k">Status</span><span id="nStatus" class="row">Verificando…</span>
-      <div style="margin-top:12px"><button class="btn" id="nEnable" type="button">Ativar notificações</button>
+    <div class="card"><span class="st">Notificações no celular</span><p id="nStatus" style="margin-bottom:14px">Verificando…</p>
+      <button class="btn" id="nEnable" type="button">Ativar notificações</button>
       <button class="btn o hide" id="nTest" type="button">Enviar notificação de teste</button>
-      <button class="btn o hide" id="nOff" type="button">Desativar notificações</button></div></div>
-    <h2>Quando avisar</h2>
-    <div class="box">
-      <label>Avisar quantos dias antes
+      <button class="btn d hide" id="nOff" type="button">Desativar notificações</button></div>
+    <div class="card"><span class="st">Quando avisar</span>
+      <label>Avisar com antecedência de
         <select id="sDays"><option value="0">No dia do vencimento</option><option value="1">1 dia antes</option><option value="2">2 dias antes</option><option value="3">3 dias antes</option><option value="5">5 dias antes</option><option value="7">7 dias antes</option></select></label>
       <label>Horário do aviso<input type="time" id="sTime" value="09:00"></label>
-      <p class="note" style="margin:0">Você também recebe aviso no dia do vencimento e, todo dia, enquanto a conta estiver atrasada. O aviso chega com o app fechado.</p>
-    </div>
-    <h2>Avisos de hoje</h2>
-    <div id="hoje"></div>
+      <p>Você também recebe aviso no dia do vencimento e, todo dia, enquanto a conta estiver atrasada.</p></div>
+    <h2>Avisos de hoje</h2><div id="hoje"></div>
   </section>
 
   <section class="view" id="v-ajustes">
-    <h2>Aplicativo</h2>
-    <div class="box"><button class="btn hide" id="install" type="button">Instalar no celular</button>
-      <p class="note" id="instNote">No iPhone: Compartilhar → “Adicionar à Tela de Início”.</p></div>
-    <h2>Backup</h2>
-    <div class="box"><button class="btn o" id="exp" type="button">Salvar backup das contas</button>
-      <label style="margin-top:14px">Restaurar backup<input type="file" id="imp" accept="application/json,.json"></label>
-      <p class="note" style="margin:0">As contas ficam salvas neste aparelho. Faça backup de vez em quando.</p></div>
-    <h2>Privacidade</h2>
-    <div class="box"><p class="note" style="margin:0">Para avisar com o app fechado, o servidor guarda o nome, o dia, o valor e o status de pago de cada conta, junto com o código do seu aparelho. Ao desativar as notificações, esses dados são apagados do servidor.</p></div>
+    <div class="card"><span class="st">Aplicativo</span><button class="btn hide" id="install" type="button">Instalar no celular</button><p id="instNote">No iPhone: Compartilhar → “Adicionar à Tela de Início”.</p></div>
+    <div class="card"><span class="st">Backup</span><button class="btn o" id="exp" type="button">Salvar backup das contas</button>
+      <label style="margin:14px 0 8px">Restaurar backup<input type="file" id="imp" accept="application/json,.json"></label>
+      <p>As contas ficam salvas neste aparelho. Faça backup de vez em quando.</p></div>
+    <div class="card"><span class="st">Privacidade</span><p>Para avisar com o app fechado, o servidor guarda nome, dia, valor e status de pago de cada conta, junto com o código do aparelho. Ao desativar as notificações, esses dados são apagados do servidor.</p></div>
   </section>
 </main>
 
-<button class="fab hide" id="fab" type="button">+ Nova conta</button>
+<nav class="dock" aria-label="Menu principal">
+  <a href="#inicio" data-v="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg>Início</a>
+  <a href="#contas" data-v="contas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Contas</a>
+  <button class="add" id="add" type="button" aria-label="Nova conta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <a href="#avisos" data-v="avisos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Avisos</a>
+  <a href="#ajustes" data-v="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Ajustes</a>
+</nav>
 
-<div class="sheet hide" id="sheet" role="dialog" aria-modal="true" aria-labelledby="fTitle"><div>
-  <h2 id="fTitle">Nova conta</h2>
+<div class="scrim" id="scForm" role="dialog" aria-modal="true" aria-labelledby="fTitle"><div class="sheet"><div class="grab"></div>
+  <h3 id="fTitle">Nova conta</h3><p style="margin:0 0 16px;color:var(--mut);font-size:14px">Preencha os dados da conta a pagar.</p>
   <form id="f" autocomplete="off">
     <label>Nome da conta<input id="nome" required maxlength="60" placeholder="Ex.: Energia, Aluguel, Internet"></label>
     <label>Dia do vencimento<input id="dia" type="number" min="1" max="31" required inputmode="numeric" placeholder="10"></label>
     <label>Valor (opcional)<input id="valor" inputmode="decimal" placeholder="R$ 0,00"></label>
     <label>Categoria<select id="cat"><option value="">Sem categoria</option><option>Moradia</option><option>Energia</option><option>Água</option><option>Internet / Telefone</option><option>Cartão</option><option>Financiamento</option><option>Saúde</option><option>Educação</option><option>Assinatura</option><option>Outros</option></select></label>
     <label>Observação (opcional)<input id="obs" maxlength="120" placeholder="Ex.: débito automático"></label>
-    <button class="btn" type="submit" id="fSave">Salvar conta</button>
-    <button class="btn o" type="button" id="fCancel">Cancelar</button>
-  </form>
-</div></div>
+    <button class="btn" type="submit">Salvar conta</button><button class="btn o" type="button" id="fCancel">Cancelar</button>
+  </form></div></div>
 
-<nav aria-label="Menu principal">
-  <a href="#inicio" data-v="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg>Início</a>
-  <a href="#contas" data-v="contas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Contas</a>
-  <a href="#avisos" data-v="avisos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Avisos</a>
-  <a href="#ajustes" data-v="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Ajustes</a>
-</nav>
+<div class="scrim" id="scDet" role="dialog" aria-modal="true" aria-labelledby="dNome"><div class="sheet"><div class="grab"></div>
+  <h3 id="dNome"></h3><span class="big" id="dVal"></span><div id="dKv"></div>
+  <div class="acts"><button class="btn" id="dPay" type="button"></button><button class="btn o" id="dEdit" type="button">Editar</button><button class="btn d" id="dDel" type="button">Remover</button></div></div></div>
+
 <script src="logic.js"></script>
 <script src="app.js"></script>
 </body>
