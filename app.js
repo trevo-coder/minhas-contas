@@ -195,8 +195,9 @@ function bankLoad(force){
     sec.classList.remove('hide');
     $('bank').innerHTML=(r.accounts||[]).map(function(a,ix){
       if(a.type==='CREDIT'&&a.credit){var c=a.credit,used=(c.limit&&c.available!=null)?Math.max(0,Math.round((c.limit-c.available)/c.limit*100)):0;
-        return '<div class="catr"><div><span>'+esc(a.name||'Cartão')+(c.brand?' · '+esc(c.brand):'')+'</span><span>'+L.brl(a.balance||0)+'</span></div>'+
-          '<div class="sb" style="margin-top:6px">Fatura atual · fecha '+dmy(c.closeDate)+' · vence '+dmy(c.dueDate)+'</div>'+
+        return '<div class="catr"><div><span>'+esc(a.name||'Cartão')+(c.brand?' · '+esc(c.brand):'')+'</span><span>'+L.brl(c.openAmount!=null?c.openAmount:(a.balance||0))+'</span></div>'+
+          '<div class="sb" style="margin-top:6px">Fatura atual'+(c.estimated?' (estimada)':'')+' · fecha '+dmy(c.closeDate)+' · vence '+dmy(c.dueDate)+'</div>'+
+          (c.used!=null?'<div class="sb" style="margin-top:6px">Total usado do limite (com parcelas futuras) '+L.brl(c.used)+'</div>':'')+
           (c.limit?'<div class="pb"><i style="width:'+used+'%"></i></div><div class="sb" style="margin-top:6px">Limite disponível '+L.brl(c.available||0)+' de '+L.brl(c.limit)+'</div>':'')+
           (c.dueDate?'<button class="btn o" type="button" data-bk="'+ix+'" style="margin-top:12px;min-height:44px;padding:10px">Adicionar fatura às minhas contas</button>':'')+'</div>';}
       return '<div class="catr"><div><span>'+esc(a.name||'Conta')+'</span><span>'+L.brl(a.balance||0)+'</span></div><div class="sb" style="margin-top:6px">Saldo em conta</div></div>';
@@ -208,7 +209,7 @@ $('bank').addEventListener('click',function(e){
   var b=e.target.closest('button[data-bk]');if(!b)return;var a=(window.__bank||[])[+b.getAttribute('data-bk')];if(!a||!a.credit)return;
   var day=new Date(a.credit.dueDate).getUTCDate();
   var ex=state.bills.filter(function(x){return x.name===(a.name||'Cartão')+' (fatura)';})[0];
-  var d={name:(a.name||'Cartão')+' (fatura)',day:day,value:a.balance||null,cat:'Cartão',obs:'Importado do Open Finance'};
+  var d={name:(a.name||'Cartão')+' (fatura)',day:day,value:(a.credit.openAmount!=null?a.credit.openAmount:null),cat:'Cartão',obs:'Importado do Open Finance'};
   if(ex)Object.assign(ex,d);else{d.id=String(Date.now())+Math.random().toString(36).slice(2,6);d.paid={};state.bills.push(d);}
   save();render();b.textContent='Fatura adicionada em Contas';b.disabled=true;
 });
