@@ -102,6 +102,12 @@ button:focus-visible,a:focus-visible{outline:3px solid #93B4FF;outline-offset:2p
 .kv{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
 .kv span:first-child{color:var(--mut)}.kv span:last-child{font-weight:600;text-align:right}
 .sheet .acts{margin-top:18px}
+.authv{position:fixed;inset:0;z-index:50;background:linear-gradient(160deg,#0B2A9E,#1E40AF 60%,#3B82F6);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+.authc{background:#fff;border-radius:28px;padding:26px 22px;width:100%;max-width:400px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
+.authc h2{margin:0 0 4px;font-size:26px}.authc>p{margin:0 0 18px;color:var(--mut);font-size:14px}
+.err{color:var(--bad);font-size:14px;font-weight:600;min-height:20px;margin:0 0 12px}
+.chk{display:flex;align-items:center;gap:10px;font-weight:500;margin:-4px 0 16px}.chk input{width:20px;height:20px;min-height:0;margin:0}
+.btn:disabled{opacity:.6}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -147,19 +153,30 @@ button:focus-visible,a:focus-visible{outline:3px solid #93B4FF;outline-offset:2p
 
   <section class="view" id="v-ajustes">
     <div class="card"><span class="st">Aplicativo</span><button class="btn hide" id="install" type="button">Instalar no celular</button><p id="instNote">No iPhone: Compartilhar → “Adicionar à Tela de Início”.</p></div>
-    <div class="card"><span class="st">Conta e sincronização</span><p id="aStatus" style="margin-bottom:14px">Verificando…</p>
-      <button class="btn o" id="aShow" type="button">Mostrar minha chave de acesso</button>
-      <div id="aKeyBox" class="hide" style="margin-top:12px"><code id="aKey" style="display:block;word-break:break-all;background:#F1F3F8;border-radius:14px;padding:14px;font-size:14px;user-select:all"></code>
-        <button class="btn" id="aCopy" type="button" style="margin-top:10px">Copiar chave</button></div>
-      <p style="margin-top:14px">Guarde a chave em um lugar seguro (gerenciador de senhas). Ela é a única forma de recuperar suas contas em outro aparelho. Quem tem a chave acessa as contas.</p></div>
-    <div class="card"><span class="st">Entrar em outro aparelho</span>
-      <label>Cole sua chave de acesso<input id="aIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Chave de 43 caracteres"></label>
-      <button class="btn" id="aRestore" type="button">Restaurar minhas contas</button><p id="aMsg" style="margin-top:10px"></p></div>
+    <div class="card"><span class="st">Minha conta</span><p id="aWho" style="margin-bottom:6px;color:var(--ink);font-weight:600"></p><p id="aStatus" style="margin-bottom:14px">Verificando…</p>
+      <button class="btn o" id="pwToggle" type="button">Alterar senha</button>
+      <form id="pwForm" class="hide" style="margin-top:14px">
+        <label>Senha atual<input id="pwCur" type="password" autocomplete="current-password" required></label>
+        <label>Nova senha<input id="pwNew" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+        <p class="err" id="pwMsg" role="status"></p>
+        <button class="btn" type="submit">Salvar nova senha</button></form>
+      <button class="btn d" id="logout" type="button" style="margin-top:10px">Sair da conta</button></div>
     <div class="card"><span class="st">Backup em arquivo (opcional)</span><button class="btn o" id="exp" type="button">Salvar arquivo de backup</button>
       <label style="margin:14px 0 8px">Restaurar arquivo<input type="file" id="imp" accept="application/json,.json"></label></div>
-    <div class="card"><span class="st">Privacidade</span><p>Suas contas ficam salvas no servidor (Supabase), identificadas apenas pelo hash da sua chave, sem e-mail ou nome. Os avisos usam esses dados para te notificar com o app fechado. Ao desativar as notificações, o código do aparelho é apagado.</p></div>
+    <div class="card"><span class="st">Privacidade</span><p>Suas contas ficam salvas no servidor (Supabase), ligadas ao seu e-mail. A senha é guardada de forma criptografada pelo Supabase Auth; nem eu nem o app a vemos. Os avisos usam as contas para te notificar com o app fechado. Ao sair da conta, os dados são apagados deste aparelho.</p></div>
   </section>
 </main>
+
+<div class="authv" id="auth"><div class="authc">
+  <h2>Minhas Contas</h2><p id="authSub">Entre para ver suas contas em qualquer aparelho.</p>
+  <div class="seg" role="group" aria-label="Modo"><button type="button" id="mLogin" aria-pressed="true">Entrar</button><button type="button" id="mSignup" aria-pressed="false">Criar conta</button></div>
+  <form id="authForm">
+    <label>E-mail<input id="aEmail" type="email" required autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="voce@email.com"></label>
+    <label>Senha<input id="aPass" type="password" required minlength="8" maxlength="72" autocomplete="current-password" placeholder="Mínimo de 8 caracteres"></label>
+    <label class="chk"><input type="checkbox" id="aSee"> Mostrar senha</label>
+    <p class="err" id="aErr" role="alert"></p>
+    <button class="btn" type="submit" id="aGo">Entrar</button>
+  </form></div></div>
 
 <nav class="dock" aria-label="Menu principal">
   <a href="#inicio" data-v="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg>Início</a>

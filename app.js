@@ -1,5 +1,5 @@
 (function(){
-var AK='contas-key',DK='contas-dirty';var adopting=false,acctKey=null;try{acctKey=localStorage.getItem(AK);}catch(e){}
+var DK='contas-dirty',SK='contas-sess';var adopting=false,sess=null;try{sess=JSON.parse(localStorage.getItem(SK)||'null');}catch(e){}
 var API='https://liiofzhaftkpqfwheatw.supabase.co/functions/v1/push';
 var KEY='contas-v2',L=Logic,state=L.defaults(),filter='todas',editId=null,detId=null,deferred=null,sub=null,syncT=null;
 var $=function(i){return document.getElementById(i);};
@@ -101,8 +101,8 @@ $('sDays').addEventListener('change',function(){state.settings.days=parseInt(thi
 $('sTime').addEventListener('change',function(){state.settings.time=this.value||'09:00';save();render();status();});
 /* push */
 function b64(s){var p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')),o=new Uint8Array(r.length);for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o;}
-function payload(){return {action:'sync',subscription:sub.toJSON(),key:acctKey,bills:state.bills,settings:state.settings,tz:tzone()};}
-function sync(){if(!sub)return;post(payload()).catch(function(){});}
+function payload(){return {action:'sync',subscription:sub.toJSON(),tz:tzone()};}
+function sync(){if(!sub||!sess)return Promise.resolve();return authed(payload()).catch(function(){});}
 function status(){
   var el=$('nStatus'),en=$('nEnable'),te=$('nTest'),of=$('nOff');
   [en,te,of].forEach(function(x){x.classList.add('hide');});
@@ -120,11 +120,21 @@ $('nEnable').addEventListener('click',function(){
     }).then(function(s){sub=s;sync();status();});
   }).catch(function(){el.textContent='Não foi possível ativar. Verifique a internet e tente de novo.';});
 });
-$('nTest').addEventListener('click',function(){if(!sub)return;var el=$('nStatus');post(payload()).then(function(){return post({action:'test',endpoint:sub.endpoint});}).then(function(r){el.textContent=r.ok?'Teste enviado. A notificação deve chegar em instantes.':'Falha ao enviar o teste.';}).catch(function(){el.textContent='Falha ao enviar o teste.';});});
+$('nTest').addEventListener('click',function(){if(!sub)return;var el=$('nStatus');authed(payload()).then(function(){return authed({action:'test',endpoint:sub.endpoint});}).then(function(r){el.textContent=r.ok?'Teste enviado. A notificação deve chegar em instantes.':'Falha ao enviar o teste.';}).catch(function(){el.textContent='Falha ao enviar o teste.';});});
 $('nOff').addEventListener('click',function(){if(!sub)return;var ep=sub.endpoint;post({action:'unsubscribe',endpoint:ep}).catch(function(){});sub.unsubscribe().then(function(){sub=null;status();});});
 
-/* conta e sincronização */
-function newKey(){var a=new Uint8Array(32);crypto.getRandomValues(a);var s='';a.forEach(function(x){s+=String.fromCharCode(x);});return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+/* login e sincronização */
+var mode='login';
+function saveSess(r){sess={access:r.access_token,refresh:r.refresh_token,exp:r.expires_at,email:r.email||(sess&&sess.email)||''};try{localStorage.setItem(SK,JSON.stringify(sess));}catch(e){}}
+function showAuth(){$('auth').classList.remove('hide');}
+function hideAuth(){$('auth').classList.add('hide');$('aWho').textContent=sess?sess.email:'';}
+function dropSess(){sess=null;try{localStorage.removeItem(SK);}catch(e){}showAuth();}
+function tok(){
+  if(!sess)return Promise.reject(new Error('sem sessão'));
+  if(sess.exp-60>Date.now()/1000)return Promise.resolve(sess.access);
+  return post({action:'refresh',refresh_token:sess.refresh}).then(function(r){if(!r.ok){dropSess();throw new Error('sessão expirada');}saveSess(r);return sess.access;});
+}
+function authed(o){return tok().then(function(t){return post(Object.assign({token:t},o));}).then(function(r){if(r&&r.error==='Não autenticado.'){dropSess();}return r;});}
 function aSet(t){$('aStatus').textContent=t;}
 function adopt(st,rev){
   adopting=true;state.bills=st.bills||[];state.settings=st.settings||{days:1,time:'09:00'};state.rev=rev;
@@ -133,35 +143,44 @@ function adopt(st,rev){
 }
 function stOnly(){return {bills:state.bills,settings:state.settings};}
 function acctSync(){
+  if(!sess)return Promise.resolve();
   if(!navigator.onLine){aSet('Sem conexão. Suas alterações serão enviadas quando voltar a internet.');return Promise.resolve();}
-  if(!acctKey){
-    var k=newKey();aSet('Criando sua conta…');
-    return post({action:'acct_create',key:k,state:stOnly()}).then(function(r){
-      if(!r.ok)throw 0;acctKey=k;try{localStorage.setItem(AK,k);localStorage.removeItem(DK);}catch(e){}state.rev=r.rev;adopting=true;save();adopting=false;aSet('Sincronizado. Suas contas estão salvas na nuvem.');
-    }).catch(function(){aSet('Não foi possível sincronizar agora. Tentaremos de novo.');});
-  }
-  return post({action:'acct_get',key:acctKey}).then(function(g){
-    if(g.error)throw 0;
+  return authed({action:'acct_get'}).then(function(g){
+    if(!g.ok)throw 0;
     var dirty=false;try{dirty=localStorage.getItem(DK)==='1';}catch(e){}
-    if(g.rev>(state.rev||0)){adopt(g.state,g.rev);aSet('Sincronizado. Contas atualizadas a partir da nuvem.');return;}
-    if(!dirty){aSet('Sincronizado. Suas contas estão salvas na nuvem.');return;}
-    return post({action:'acct_put',key:acctKey,baseRev:state.rev||0,state:stOnly()}).then(function(r){
+    var first=!state.rev&&g.state.bills.length===0&&state.bills.length>0;
+    if(!first&&g.rev>(state.rev||0)){adopt(g.state,g.rev);aSet('Sincronizado. Contas atualizadas a partir da nuvem.');return;}
+    if(!dirty&&!first){aSet('Sincronizado. Suas contas estão salvas na nuvem.');return;}
+    return authed({action:'acct_put',baseRev:first?g.rev:(state.rev||0),state:stOnly()}).then(function(r){
       if(r.conflict){adopt(r.state,r.rev);aSet('Contas atualizadas a partir da nuvem (havia alterações mais novas em outro aparelho).');return;}
       state.rev=r.rev;adopting=true;save();adopting=false;try{localStorage.removeItem(DK);}catch(e){}aSet('Sincronizado. Suas contas estão salvas na nuvem.');
     });
-  }).catch(function(){aSet('Não foi possível sincronizar agora. Tentaremos de novo.');});
+  }).catch(function(){if(sess)aSet('Não foi possível sincronizar agora. Tentaremos de novo.');});
 }
 function syncAll(){return acctSync().then(sync);}
-$('aShow').addEventListener('click',function(){var b=$('aKeyBox');if(!acctKey){return;}$('aKey').textContent=acctKey;b.classList.toggle('hide');this.textContent=b.classList.contains('hide')?'Mostrar minha chave de acesso':'Ocultar chave';});
-$('aCopy').addEventListener('click',function(){var el=this;(navigator.clipboard?navigator.clipboard.writeText(acctKey):Promise.reject()).then(function(){el.textContent='Chave copiada';setTimeout(function(){el.textContent='Copiar chave';},2000);}).catch(function(){var r=document.createRange();r.selectNode($('aKey'));getSelection().removeAllRanges();getSelection().addRange(r);el.textContent='Selecionada: copie manualmente';});});
-$('aRestore').addEventListener('click',function(){
-  var k=$('aIn').value.trim(),m=$('aMsg');
-  if(!/^[A-Za-z0-9_-]{40,80}$/.test(k)){m.textContent='Chave inválida. Confira se copiou tudo.';return;}
-  if(state.bills.length&&!confirm('Isto substitui as contas deste aparelho pelas da chave informada. Continuar?'))return;
-  m.textContent='Buscando…';
-  post({action:'acct_get',key:k}).then(function(g){
-    if(g.error){m.textContent='Chave não encontrada.';return;}
-    acctKey=k;try{localStorage.setItem(AK,k);}catch(e){}adopt(g.state,g.rev);m.textContent='Contas restauradas ('+state.bills.length+').';$('aIn').value='';$('aKeyBox').classList.add('hide');$('aShow').textContent='Mostrar minha chave de acesso';aSet('Sincronizado. Suas contas estão salvas na nuvem.');sync();
+function setMode(m){mode=m;$('mLogin').setAttribute('aria-pressed',m==='login');$('mSignup').setAttribute('aria-pressed',m==='signup');$('aGo').textContent=m==='login'?'Entrar':'Criar conta';$('aPass').setAttribute('autocomplete',m==='login'?'current-password':'new-password');$('aErr').textContent='';$('authSub').textContent=m==='login'?'Entre para ver suas contas em qualquer aparelho.':'Crie sua conta para salvar suas contas na nuvem.';}
+$('mLogin').addEventListener('click',function(){setMode('login');});$('mSignup').addEventListener('click',function(){setMode('signup');});
+$('aSee').addEventListener('change',function(){$('aPass').type=this.checked?'text':'password';});
+$('authForm').addEventListener('submit',function(e){
+  e.preventDefault();var go=$('aGo'),err=$('aErr');err.textContent='';go.disabled=true;
+  post({action:mode==='login'?'login':'signup',email:$('aEmail').value.trim(),password:$('aPass').value}).then(function(r){
+    if(!r.ok){err.textContent=r.error||'Não foi possível entrar.';return;}
+    saveSess(r);$('aPass').value='';$('aSee').checked=false;$('aPass').type='password';hideAuth();aSet('Sincronizando…');acctSync().then(sync);
+  }).catch(function(){err.textContent='Sem conexão. Tente de novo.';}).then(function(){go.disabled=false;});
+});
+$('logout').addEventListener('click',function(){
+  if(!confirm('Sair da conta? As contas deste aparelho serão apagadas (elas continuam salvas na nuvem).'))return;
+  var ep=sub&&sub.endpoint;if(ep)post({action:'unsubscribe',endpoint:ep}).catch(function(){});
+  if(sub)sub.unsubscribe().catch(function(){});sub=null;
+  try{localStorage.removeItem(SK);localStorage.removeItem(KEY);localStorage.removeItem(DK);}catch(e){}
+  L.idbSet('state',null).catch(function(){});L.idbSet('notified',{}).catch(function(){});
+  sess=null;state=L.defaults();$('sDays').value='1';$('sTime').value='09:00';render();status();$('aEmail').value='';setMode('login');showAuth();
+});
+$('pwToggle').addEventListener('click',function(){$('pwForm').classList.toggle('hide');});
+$('pwForm').addEventListener('submit',function(e){
+  e.preventDefault();var m=$('pwMsg');m.textContent='Salvando…';
+  authed({action:'change_password',current:$('pwCur').value,next:$('pwNew').value}).then(function(r){
+    if(r.ok){m.textContent='Senha alterada.';$('pwCur').value='';$('pwNew').value='';}else m.textContent=r.error||'Não foi possível alterar.';
   }).catch(function(){m.textContent='Sem conexão. Tente de novo.';});
 });
 window.addEventListener('online',syncAll);
@@ -183,7 +202,7 @@ function route(){
 }
 window.addEventListener('hashchange',route);
 var d=new Date();$('mes').textContent=MESL[d.getMonth()]+' de '+d.getFullYear();$('hMes').textContent='Falta pagar em '+MESL[d.getMonth()];
-route();render();status();acctSync();
+route();render();status();if(sess){hideAuth();acctSync();}else showAuth();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(function(){return reg();}).then(function(r){return r.pushManager?r.pushManager.getSubscription():null;}).then(function(s){sub=s;status();acctSync().then(sync);}).catch(status);}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){render();syncAll();}});
 setInterval(render,60000);
