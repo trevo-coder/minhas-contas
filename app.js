@@ -1,4 +1,5 @@
 (function(){
+var AK='contas-key',DK='contas-dirty';var adopting=false,acctKey=null;try{acctKey=localStorage.getItem(AK);}catch(e){}
 var API='https://liiofzhaftkpqfwheatw.supabase.co/functions/v1/push';
 var KEY='contas-v2',L=Logic,state=L.defaults(),filter='todas',editId=null,detId=null,deferred=null,sub=null,syncT=null;
 var $=function(i){return document.getElementById(i);};
@@ -12,7 +13,7 @@ try{var s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.bills)state=s;}c
 state.settings=state.settings||{days:1,time:'09:00'};
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function parseVal(s){s=String(s||'').replace(/[^\d,.-]/g,'');if(!s)return null;if(s.indexOf(',')>-1)s=s.replace(/\./g,'').replace(',','.');var n=parseFloat(s);return isNaN(n)?null:n;}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}L.idbSet('state',state).catch(function(){});clearTimeout(syncT);syncT=setTimeout(sync,800);}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}L.idbSet('state',state).catch(function(){});if(!adopting){try{localStorage.setItem(DK,'1');}catch(e){}clearTimeout(syncT);syncT=setTimeout(syncAll,800);}}
 function reg(){return 'serviceWorker' in navigator?navigator.serviceWorker.ready:Promise.reject();}
 function post(o){return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)}).then(function(r){return r.json();});}
 function tzone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Sao_Paulo';}catch(e){return 'America/Sao_Paulo';}}
@@ -100,7 +101,7 @@ $('sDays').addEventListener('change',function(){state.settings.days=parseInt(thi
 $('sTime').addEventListener('change',function(){state.settings.time=this.value||'09:00';save();render();status();});
 /* push */
 function b64(s){var p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')),o=new Uint8Array(r.length);for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o;}
-function payload(){return {action:'sync',subscription:sub.toJSON(),bills:state.bills,settings:state.settings,tz:tzone()};}
+function payload(){return {action:'sync',subscription:sub.toJSON(),key:acctKey,bills:state.bills,settings:state.settings,tz:tzone()};}
 function sync(){if(!sub)return;post(payload()).catch(function(){});}
 function status(){
   var el=$('nStatus'),en=$('nEnable'),te=$('nTest'),of=$('nOff');
@@ -121,6 +122,49 @@ $('nEnable').addEventListener('click',function(){
 });
 $('nTest').addEventListener('click',function(){if(!sub)return;var el=$('nStatus');post(payload()).then(function(){return post({action:'test',endpoint:sub.endpoint});}).then(function(r){el.textContent=r.ok?'Teste enviado. A notificação deve chegar em instantes.':'Falha ao enviar o teste.';}).catch(function(){el.textContent='Falha ao enviar o teste.';});});
 $('nOff').addEventListener('click',function(){if(!sub)return;var ep=sub.endpoint;post({action:'unsubscribe',endpoint:ep}).catch(function(){});sub.unsubscribe().then(function(){sub=null;status();});});
+
+/* conta e sincronização */
+function newKey(){var a=new Uint8Array(32);crypto.getRandomValues(a);var s='';a.forEach(function(x){s+=String.fromCharCode(x);});return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function aSet(t){$('aStatus').textContent=t;}
+function adopt(st,rev){
+  adopting=true;state.bills=st.bills||[];state.settings=st.settings||{days:1,time:'09:00'};state.rev=rev;
+  $('sDays').value=String(state.settings.days);$('sTime').value=state.settings.time;save();adopting=false;
+  try{localStorage.removeItem(DK);}catch(e){}render();status();
+}
+function stOnly(){return {bills:state.bills,settings:state.settings};}
+function acctSync(){
+  if(!navigator.onLine){aSet('Sem conexão. Suas alterações serão enviadas quando voltar a internet.');return Promise.resolve();}
+  if(!acctKey){
+    var k=newKey();aSet('Criando sua conta…');
+    return post({action:'acct_create',key:k,state:stOnly()}).then(function(r){
+      if(!r.ok)throw 0;acctKey=k;try{localStorage.setItem(AK,k);localStorage.removeItem(DK);}catch(e){}state.rev=r.rev;adopting=true;save();adopting=false;aSet('Sincronizado. Suas contas estão salvas na nuvem.');
+    }).catch(function(){aSet('Não foi possível sincronizar agora. Tentaremos de novo.');});
+  }
+  return post({action:'acct_get',key:acctKey}).then(function(g){
+    if(g.error)throw 0;
+    var dirty=false;try{dirty=localStorage.getItem(DK)==='1';}catch(e){}
+    if(g.rev>(state.rev||0)){adopt(g.state,g.rev);aSet('Sincronizado. Contas atualizadas a partir da nuvem.');return;}
+    if(!dirty){aSet('Sincronizado. Suas contas estão salvas na nuvem.');return;}
+    return post({action:'acct_put',key:acctKey,baseRev:state.rev||0,state:stOnly()}).then(function(r){
+      if(r.conflict){adopt(r.state,r.rev);aSet('Contas atualizadas a partir da nuvem (havia alterações mais novas em outro aparelho).');return;}
+      state.rev=r.rev;adopting=true;save();adopting=false;try{localStorage.removeItem(DK);}catch(e){}aSet('Sincronizado. Suas contas estão salvas na nuvem.');
+    });
+  }).catch(function(){aSet('Não foi possível sincronizar agora. Tentaremos de novo.');});
+}
+function syncAll(){return acctSync().then(sync);}
+$('aShow').addEventListener('click',function(){var b=$('aKeyBox');if(!acctKey){return;}$('aKey').textContent=acctKey;b.classList.toggle('hide');this.textContent=b.classList.contains('hide')?'Mostrar minha chave de acesso':'Ocultar chave';});
+$('aCopy').addEventListener('click',function(){var el=this;(navigator.clipboard?navigator.clipboard.writeText(acctKey):Promise.reject()).then(function(){el.textContent='Chave copiada';setTimeout(function(){el.textContent='Copiar chave';},2000);}).catch(function(){var r=document.createRange();r.selectNode($('aKey'));getSelection().removeAllRanges();getSelection().addRange(r);el.textContent='Selecionada: copie manualmente';});});
+$('aRestore').addEventListener('click',function(){
+  var k=$('aIn').value.trim(),m=$('aMsg');
+  if(!/^[A-Za-z0-9_-]{40,80}$/.test(k)){m.textContent='Chave inválida. Confira se copiou tudo.';return;}
+  if(state.bills.length&&!confirm('Isto substitui as contas deste aparelho pelas da chave informada. Continuar?'))return;
+  m.textContent='Buscando…';
+  post({action:'acct_get',key:k}).then(function(g){
+    if(g.error){m.textContent='Chave não encontrada.';return;}
+    acctKey=k;try{localStorage.setItem(AK,k);}catch(e){}adopt(g.state,g.rev);m.textContent='Contas restauradas ('+state.bills.length+').';$('aIn').value='';$('aKeyBox').classList.add('hide');$('aShow').textContent='Mostrar minha chave de acesso';aSet('Sincronizado. Suas contas estão salvas na nuvem.');sync();
+  }).catch(function(){m.textContent='Sem conexão. Tente de novo.';});
+});
+window.addEventListener('online',syncAll);
 /* instalar e backup */
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;$('install').classList.remove('hide');$('instNote').classList.add('hide');});
 $('install').addEventListener('click',function(){if(!deferred)return;deferred.prompt();deferred=null;$('install').classList.add('hide');});
@@ -139,8 +183,8 @@ function route(){
 }
 window.addEventListener('hashchange',route);
 var d=new Date();$('mes').textContent=MESL[d.getMonth()]+' de '+d.getFullYear();$('hMes').textContent='Falta pagar em '+MESL[d.getMonth()];
-route();render();status();
-if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(function(){return reg();}).then(function(r){return r.pushManager?r.pushManager.getSubscription():null;}).then(function(s){sub=s;status();sync();}).catch(status);}
-document.addEventListener('visibilitychange',function(){if(!document.hidden){render();sync();}});
+route();render();status();acctSync();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(function(){return reg();}).then(function(r){return r.pushManager?r.pushManager.getSubscription():null;}).then(function(s){sub=s;status();acctSync().then(sync);}).catch(status);}
+document.addEventListener('visibilitychange',function(){if(!document.hidden){render();syncAll();}});
 setInterval(render,60000);
 })();

@@ -147,10 +147,17 @@ button:focus-visible,a:focus-visible{outline:3px solid #93B4FF;outline-offset:2p
 
   <section class="view" id="v-ajustes">
     <div class="card"><span class="st">Aplicativo</span><button class="btn hide" id="install" type="button">Instalar no celular</button><p id="instNote">No iPhone: Compartilhar → “Adicionar à Tela de Início”.</p></div>
-    <div class="card"><span class="st">Backup</span><button class="btn o" id="exp" type="button">Salvar backup das contas</button>
-      <label style="margin:14px 0 8px">Restaurar backup<input type="file" id="imp" accept="application/json,.json"></label>
-      <p>As contas ficam salvas neste aparelho. Faça backup de vez em quando.</p></div>
-    <div class="card"><span class="st">Privacidade</span><p>Para avisar com o app fechado, o servidor guarda nome, dia, valor e status de pago de cada conta, junto com o código do aparelho. Ao desativar as notificações, esses dados são apagados do servidor.</p></div>
+    <div class="card"><span class="st">Conta e sincronização</span><p id="aStatus" style="margin-bottom:14px">Verificando…</p>
+      <button class="btn o" id="aShow" type="button">Mostrar minha chave de acesso</button>
+      <div id="aKeyBox" class="hide" style="margin-top:12px"><code id="aKey" style="display:block;word-break:break-all;background:#F1F3F8;border-radius:14px;padding:14px;font-size:14px;user-select:all"></code>
+        <button class="btn" id="aCopy" type="button" style="margin-top:10px">Copiar chave</button></div>
+      <p style="margin-top:14px">Guarde a chave em um lugar seguro (gerenciador de senhas). Ela é a única forma de recuperar suas contas em outro aparelho. Quem tem a chave acessa as contas.</p></div>
+    <div class="card"><span class="st">Entrar em outro aparelho</span>
+      <label>Cole sua chave de acesso<input id="aIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Chave de 43 caracteres"></label>
+      <button class="btn" id="aRestore" type="button">Restaurar minhas contas</button><p id="aMsg" style="margin-top:10px"></p></div>
+    <div class="card"><span class="st">Backup em arquivo (opcional)</span><button class="btn o" id="exp" type="button">Salvar arquivo de backup</button>
+      <label style="margin:14px 0 8px">Restaurar arquivo<input type="file" id="imp" accept="application/json,.json"></label></div>
+    <div class="card"><span class="st">Privacidade</span><p>Suas contas ficam salvas no servidor (Supabase), identificadas apenas pelo hash da sua chave, sem e-mail ou nome. Os avisos usam esses dados para te notificar com o app fechado. Ao desativar as notificações, o código do aparelho é apagado.</p></div>
   </section>
 </main>
 
